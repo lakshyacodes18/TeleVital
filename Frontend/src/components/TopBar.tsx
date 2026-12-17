@@ -72,6 +72,7 @@ export function TopBar() {
                     key={item.label}
                     group={item}
                     isOpen={openGroup === item.label}
+                    onOpen={() => setOpenGroup(item.label)}
                     onToggle={() =>
                       setOpenGroup(openGroup === item.label ? null : item.label)
                     }
@@ -86,6 +87,7 @@ export function TopBar() {
                 <Link
                   key={item.label}
                   to={item.href}
+                  onMouseEnter={() => setOpenGroup(null)}
                   onClick={() => handleSectionScroll(item.href)}
                   className="text-lg font-normal text-ink transition hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
@@ -95,6 +97,7 @@ export function TopBar() {
                 <a
                   key={item.label}
                   href={item.href}
+                  onMouseEnter={() => setOpenGroup(null)}
                   className="text-lg font-normal text-ink transition hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {item.label}
@@ -154,11 +157,12 @@ export function TopBar() {
             </button>
           </div>
         </div>
+      </Container>
 
-        {/* Mobile dropdown panel dropping below the top bar */}
-        {isMobileMenuOpen && (
-          <div className="border-b border-line bg-cream pb-6 pt-2 shadow-md lg:hidden">
-            <nav className="flex flex-col gap-2" aria-label="Mobile navigation">
+      {/* Mobile dropdown panel dropping cleanly edge-to-edge below the top bar */}
+      {isMobileMenuOpen && (
+        <div className="absolute inset-x-0 top-20 max-h-[calc(100vh-5rem)] overflow-y-auto border-b border-line bg-cream px-5 pb-6 pt-3 shadow-lg lg:hidden">
+          <nav className="flex flex-col gap-2" aria-label="Mobile navigation">
               {navigation.map((item) => {
                 if (isNavGroup(item)) {
                   const isGroupOpen = openMobileGroup === item.label
@@ -283,7 +287,6 @@ export function TopBar() {
             </nav>
           </div>
         )}
-      </Container>
     </header>
   )
 }

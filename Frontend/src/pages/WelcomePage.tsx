@@ -71,36 +71,32 @@ export default function WelcomePage() {
     {
       role: 'For nurses and ANMs',
       description:
-        'Guided prompts and local language inputs make case entry clear without adding complex paperwork.',
-      image:
-        'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=800&q=80',
+        'Guided prompts and local language inputs for simple case entry.',
+      image: '/images/anm.jpg',
       fallbackGradient: 'from-[#3D2E24] via-[#2A1F18] to-[#120E0B]',
       alt: 'Nurse and ANM examining patient notes in health clinic',
     },
     {
       role: 'For medical officers',
       description:
-        'Obtain timely specialist second opinions to make confident decisions on treatment and transfers.',
-      image:
-        'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=800&q=80',
+        'Timely specialist second opinions for confident treatment and transfers.',
+      image: '/images/medical-officer.jpg',
       fallbackGradient: 'from-[#2C3844] via-[#1E2730] to-[#0E1318]',
       alt: 'Medical officer reviewing referral recommendations',
     },
     {
       role: 'For specialists',
       description:
-        'Review triage-sorted patient vitals quickly and guide frontline teams directly from your clinic.',
-      image:
-        'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=800&q=80',
+        'Review triage-sorted vitals quickly and guide frontline clinic teams.',
+      image: '/images/specialist.jpg',
       fallbackGradient: 'from-[#342D38] via-[#231E26] to-[#110E13]',
       alt: 'City hospital specialist triaging digital health records',
     },
     {
       role: 'For district officers',
       description:
-        'Track referral activity and clinical follow-up across centres with transparent case summaries.',
-      image:
-        'https://images.unsplash.com/photo-1532938911079-1b06ac7ceec7?auto=format&fit=crop&w=800&q=80',
+        'Track referral activity and clinical follow-up across centres with clear case summaries.',
+      image: '/images/district-officer.jpg',
       fallbackGradient: 'from-[#3A332B] via-[#26211B] to-[#13100D]',
       alt: 'District health officer monitoring referral health metrics',
     },
@@ -211,24 +207,24 @@ export default function WelcomePage() {
       <main>
         {/* 1. Hero Section: Two full halves that fill the screen below the 80px top bar */}
         <section className="grid lg:grid-cols-2 lg:min-h-[calc(100vh-5rem)]">
-          {/* Left half: Full-bleed sand text panel aligned with the logo margin */}
-          <div className="flex flex-col justify-center bg-sand px-5 py-14 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-16">
-            {/* Editorial headline: Fraunces serif, normal font weight, with 'minutes' italicised */}
-            <h1 className="font-serif font-normal text-5xl leading-[1.08] tracking-tight text-ink md:text-6xl xl:text-7xl">
-              Specialist care, within <em>minutes</em>, at every health centre.
+          {/* Left half: Full-bleed sand text panel aligned with the logo margin and comfortable above-the-fold spacing */}
+          <div className="flex flex-col justify-center bg-sand px-5 py-8 sm:py-10 lg:py-12 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-10 xl:pr-14">
+            {/* Editorial headline: balanced sizing so buttons remain clearly above the fold at 1080p */}
+            <h1 className="font-serif text-4xl font-normal leading-[1.12] tracking-tight text-ink sm:text-5xl lg:text-[44px] xl:text-[54px] 2xl:text-6xl">
+              Specialist care, within <em>minutes</em>, at every health&nbsp;centre.
             </h1>
 
-            {/* Generously spaced checklist with blue circle ticks */}
-            <ul className="mt-8 space-y-5 sm:mt-10">
+            {/* Well-proportioned checklist with blue circle ticks */}
+            <ul className="mt-6 space-y-3 sm:mt-7 sm:space-y-3.5">
               {heroChecklist.map((item) => (
-                <li key={item} className="flex items-start gap-4">
+                <li key={item} className="flex items-start gap-3.5">
                   {/* Blue circular badge containing an SVG tick mark */}
                   <span
-                    className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-white"
+                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-white sm:h-5.5 sm:w-5.5"
                     aria-hidden="true"
                   >
                     <svg
-                      className="h-3.5 w-3.5"
+                      className="h-3 w-3 sm:h-3.5 sm:w-3.5"
                       fill="none"
                       viewBox="0 0 24 24"
                       strokeWidth="3"
@@ -241,22 +237,24 @@ export default function WelcomePage() {
                       />
                     </svg>
                   </span>
-                  <span className="text-xl font-normal text-ink">{item}</span>
+                  <span className="text-base font-normal text-ink sm:text-lg">
+                    {item}
+                  </span>
                 </li>
               ))}
             </ul>
 
-            {/* Action buttons: Send a referral (primary) and Find your hub (cream) */}
-            <div className="mt-10 flex flex-wrap items-center gap-4 sm:mt-12">
+            {/* Action buttons: Send a referral (primary) and Find your hub (cream) fully visible above the fold */}
+            <div className="mt-7 flex flex-wrap items-center gap-3.5 sm:mt-8">
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center rounded-full bg-primary px-8 py-4 text-lg font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex items-center justify-center rounded-full bg-primary px-7 py-3.5 text-base font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-lg"
               >
                 Send a referral
               </Link>
               <a
                 href="#how"
-                className="inline-flex items-center justify-center rounded-full bg-cream px-8 py-4 text-lg font-semibold text-ink transition hover:bg-cream/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex items-center justify-center rounded-full bg-cream px-7 py-3.5 text-base font-semibold text-ink transition hover:bg-cream/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-lg"
               >
                 Find your hub
               </a>
@@ -316,21 +314,22 @@ export default function WelcomePage() {
                     )}
                   </div>
 
-                  {/* Dark gradient overlay from transparent at the top to ~85% near-black at the bottom */}
+                  {/* Soft dark gradient overlay covering only the lower half of the card */}
                   <div
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/35 to-transparent"
                     aria-hidden="true"
                   />
 
-                  {/* Bottom-left content overlay */}
-                  <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col justify-end p-4.5 sm:p-5 text-left">
+                  {/* Bottom-anchored content overlay with aligned baselines */}
+                  <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col justify-end p-4.5 sm:p-5 text-left drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
                     <h3 className="font-serif text-lg font-normal leading-snug text-white sm:text-xl md:text-[22px]">
                       {item.role}
                     </h3>
-                    <p className="mt-1.5 font-sans text-[13px] leading-relaxed text-white/85 sm:text-[13.5px]">
+                    {/* Consistent paragraph min-height aligns titles and link rows across all cards */}
+                    <p className="mt-1.5 font-sans text-[13px] leading-relaxed text-white/90 sm:text-[13.5px] min-h-[3.75rem] lg:min-h-[4.25rem]">
                       {item.description}
                     </p>
-                    <div className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-white/90 sm:text-[13px]">
+                    <div className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-white/95 sm:text-[13px]">
                       <span>Learn more</span>
                       <svg
                         className="h-3.5 w-4 stroke-current transition-transform duration-300 motion-safe:group-hover:translate-x-1.5 motion-reduce:transform-none"
@@ -413,18 +412,21 @@ export default function WelcomePage() {
         {/* 5. Frequently asked questions Section: Flashcards with expandable dropdown answers */}
         <section id="faq" className="scroll-mt-24 py-16 lg:py-24">
           <Container>
-            <h2 className="font-serif text-3xl font-normal text-ink sm:text-4xl md:text-5xl">
-              Frequently asked questions
-            </h2>
+            {/* Centered narrower container to match the centered editorial rhythm of the page */}
+            <div className="mx-auto max-w-3xl">
+              <h2 className="-tracking-[0.01em] text-center font-serif text-3xl font-normal text-ink sm:text-4xl md:text-5xl">
+                Frequently asked questions
+              </h2>
 
-            <div className="mt-8 space-y-3.5 sm:mt-10 sm:space-y-4">
-              {faqs.map((faq) => (
-                <FaqItem
-                  key={faq.question}
-                  question={faq.question}
-                  answer={faq.answer}
-                />
-              ))}
+              <div className="mt-10 space-y-3.5 sm:mt-12 sm:space-y-4">
+                {faqs.map((faq) => (
+                  <FaqItem
+                    key={faq.question}
+                    question={faq.question}
+                    answer={faq.answer}
+                  />
+                ))}
+              </div>
             </div>
           </Container>
         </section>

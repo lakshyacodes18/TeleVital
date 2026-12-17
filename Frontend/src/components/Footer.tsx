@@ -1,21 +1,8 @@
-import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Container } from './Container.tsx'
 import { Logo } from './Logo.tsx'
 
 export function Footer() {
-  const [subscribed, setSubscribed] = useState(false)
-  const [email, setEmail] = useState('')
-
-  // Handle newsletter subscription without external network calls
-  const handleSubscribe = (e: FormEvent) => {
-    e.preventDefault()
-    if (email.trim()) {
-      setSubscribed(true)
-      setEmail('')
-    }
-  }
-
   // Smooth-scrolls to in-page section if currently on the page
   const handleSectionScroll = (href: string) => {
     const sectionId = href.startsWith('/') ? href.slice(1) : ''
@@ -31,9 +18,9 @@ export function Footer() {
     <footer className="border-t border-line bg-primary pt-20 pb-16 lg:pt-28 lg:pb-20 text-white">
       <Container>
         {/* Main multi-column footer grid with generous spacing */}
-        <div className="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8 xl:gap-14">
-          {/* Brand Column (3 columns on desktop) */}
-          <div className="lg:col-span-3">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-12 lg:gap-8 xl:gap-12">
+          {/* Brand Column (4 columns on desktop) */}
+          <div className="sm:col-span-2 md:col-span-4 lg:col-span-4">
             <Logo inverted />
             <p className="mt-4 max-w-xs text-base leading-relaxed text-white/80">
               Specialist care for every health centre.
@@ -41,11 +28,11 @@ export function Footer() {
           </div>
 
           {/* Services Column (2 columns on desktop) */}
-          <div className="lg:col-span-2">
-            <h3 className="font-sans text-base font-semibold text-white">
+          <div className="sm:col-span-1 md:col-span-1 lg:col-span-2">
+            <h3 className="font-sans text-base font-semibold text-white tracking-wide">
               Services
             </h3>
-            <ul className="mt-5 space-y-3.5 text-sm">
+            <ul className="mt-5 space-y-3.5 text-[15px]">
               <li>
                 <span className="flex items-center justify-between text-white/60">
                   <span>Emergency referral</span>
@@ -80,11 +67,11 @@ export function Footer() {
           </div>
 
           {/* Who it's for Column (2 columns on desktop) */}
-          <div className="lg:col-span-2">
-            <h3 className="font-sans text-base font-semibold text-white">
+          <div className="sm:col-span-1 md:col-span-1 lg:col-span-2">
+            <h3 className="font-sans text-base font-semibold text-white tracking-wide">
               Who it’s for
             </h3>
-            <ul className="mt-5 space-y-3.5 text-sm">
+            <ul className="mt-5 space-y-3.5 text-[15px]">
               <li>
                 <Link
                   to="/people"
@@ -124,12 +111,36 @@ export function Footer() {
             </ul>
           </div>
 
+          {/* Locations Column (2 columns on desktop) - suggested clean text list matching image 2 */}
+          <div className="sm:col-span-1 md:col-span-1 lg:col-span-2">
+            <h3 className="font-sans text-base font-semibold text-white tracking-wide">
+              Locations
+            </h3>
+            <ul className="mt-5 space-y-3.5 text-[15px]">
+              <li>
+                <span className="text-white/80">Specialist hub hospitals</span>
+              </li>
+              <li>
+                <span className="text-white/80">District civil hospitals</span>
+              </li>
+              <li>
+                <span className="text-white/80">Community health centres</span>
+              </li>
+              <li>
+                <span className="text-white/80">Primary health centres</span>
+              </li>
+              <li>
+                <span className="text-white/80">Sub-centre clinics</span>
+              </li>
+            </ul>
+          </div>
+
           {/* Resources Column (2 columns on desktop) */}
-          <div className="lg:col-span-2">
-            <h3 className="font-sans text-base font-semibold text-white">
+          <div className="sm:col-span-1 md:col-span-1 lg:col-span-2">
+            <h3 className="font-sans text-base font-semibold text-white tracking-wide">
               Resources
             </h3>
-            <ul className="mt-5 space-y-3.5 text-sm">
+            <ul className="mt-5 space-y-3.5 text-[15px]">
               <li>
                 <Link
                   to="/how"
@@ -165,43 +176,6 @@ export function Footer() {
                 </Link>
               </li>
             </ul>
-          </div>
-
-          {/* Updates Newsletter Column (3 columns on desktop) */}
-          <div className="lg:col-span-3">
-            <h3 className="font-sans text-base font-semibold text-white">
-              Subscribe to updates
-            </h3>
-            <p className="mt-2 text-sm text-white/80">
-              Receive updates on new specialist hubs and rollout schedules.
-            </p>
-
-            {subscribed ? (
-              <div className="mt-5 rounded-xl bg-white/10 p-3.5 text-xs text-white">
-                Thank you. We will send progress updates to your email.
-              </div>
-            ) : (
-              <form onSubmit={handleSubscribe} className="mt-5 flex flex-col gap-3">
-                <label htmlFor="footer-email" className="sr-only">
-                  Email address
-                </label>
-                <input
-                  id="footer-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Your clinic email"
-                  required
-                  className="w-full rounded-xl border border-white/25 bg-primary-dark/40 px-4 py-3 text-sm text-white placeholder:text-white/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex w-full items-center justify-center rounded-full bg-white px-5 py-3 text-sm font-semibold text-primary transition hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  Sign up
-                </button>
-              </form>
-            )}
           </div>
         </div>
 
