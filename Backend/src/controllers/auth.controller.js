@@ -43,57 +43,80 @@ async function userRegister(req, res) {
 }
 
 async function loginUser(req,res){
-    const { email, password, role, keepSignedIn } = req.body;
+    try {
+        // Default to empty object so missing/undefined req.body doesn't throw on destructuring
+        const { email, password, role, keepSignedIn } = req.body || {};
 
-    const user = await userModel.findOne({
-        email: email
-    })
-    if(!user){
-        return res.status(400).json({
-            message: "Unauthorized access"
-        })
-    }
-    const isPasswordValid = await bcrypt.compare(password, user.password)
-
-    if(!isPasswordValid){
-        return res.status(400).json({
-            message: "Unauthorized access"
-        })
-    }
-
-    // If the client specified a role, verify it matches the account
-    if (role && user.role !== role) {
-        return res.status(403).json({
-            message: `This account is registered as a ${user.role}, not a ${role}. Please select the correct tab.`
-        })
-    }
-
-    // keepSignedIn → 30-day persistent session; otherwise session cookie (1 day JWT)
-    const tokenExpiry = keepSignedIn ? "30d" : "1d";
-    const cookieMaxAge = keepSignedIn ? 30 * 24 * 60 * 60 * 1000 : undefined;
-
-    const token  = jwt.sign({
-        id: user._id,
-        role: user.role,
-    },process.env.JWT_SECRET,
-    { expiresIn: tokenExpiry })
-
-    res.cookie("token", token, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        ...(cookieMaxAge ? { maxAge: cookieMaxAge } : {}),   // no maxAge = session cookie
-    })
-    
-    res.status(200).json({
-        user: {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-            hospital: user.hospital
+        if (typeof email !== "string" || typeof password !== "string") {
+            return res.status(400).json({
+                message: "Email and password are required"
+            })
         }
-    })
+
+        // Trim whitespace only; user.model.js and userRegister save email case as-is
+        const trimmedEmail = email.trim();
+        if (!trimmedEmail || !password) {
+            return res.status(400).json({
+                message: "Email and password are required"
+            })
+        }
+
+        const user = await userModel.findOne({
+            email: trimmedEmail
+        })
+        if(!user){
+            return res.status(401).json({
+                message: "Incorrect email or password"
+            })
+        }
+        const isPasswordValid = await bcrypt.compare(password, user.password)
+
+        if(!isPasswordValid){
+            return res.status(401).json({
+                message: "Incorrect email or password"
+            })
+        }
+
+        // If the client specified a role, verify it matches the account
+        if (role && user.role !== role) {
+            return res.status(403).json({
+                message: `This account is registered as a ${user.role}, not a ${role}. Please select the correct tab.`
+            })
+        }
+
+        // keepSignedIn → 30-day persistent session; otherwise session cookie (1 day JWT)
+        const tokenExpiry = keepSignedIn ? "30d" : "1d";
+        const cookieMaxAge = keepSignedIn ? 30 * 24 * 60 * 60 * 1000 : undefined;
+
+        const token  = jwt.sign({
+            id: user._id,
+            role: user.role,
+        },process.env.JWT_SECRET,
+        { expiresIn: tokenExpiry })
+
+        res.cookie("token", token, {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+            ...(cookieMaxAge ? { maxAge: cookieMaxAge } : {}),   // no maxAge = session cookie
+        })
+        
+        res.status(200).json({
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                hospital: user.hospital
+            }
+        })
+    } catch (err) {
+        // Log only the error message on the server so credentials are never exposed in logs
+        console.error("loginUser error:", err.message);
+        return res.status(500).json({
+            message: "Something went wrong. Please try again."
+        })
+    }
 }
 
 async function logoutUser(req,res){
