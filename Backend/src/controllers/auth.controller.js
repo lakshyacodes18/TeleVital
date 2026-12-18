@@ -54,16 +54,16 @@ async function loginUser(req,res){
             })
         }
 
-        // Trim whitespace only; user.model.js and userRegister save email case as-is
-        const trimmedEmail = email.trim();
-        if (!trimmedEmail || !password) {
+        // Trim whitespace and lowercase email to match invite-created accounts
+        const normalizedEmail = email.trim().toLowerCase();
+        if (!normalizedEmail || !password) {
             return res.status(400).json({
                 message: "Email and password are required"
             })
         }
 
         const user = await userModel.findOne({
-            email: trimmedEmail
+            email: normalizedEmail
         })
         if(!user){
             return res.status(401).json({
