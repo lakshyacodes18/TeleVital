@@ -6,6 +6,7 @@ const { sendEmail } = require('../services/email.service')
 
 
 
+// Switched off from auth.routes.js, pending admin tools (accounts now join via invite links)
 async function userRegister(req, res) {
     const { name, email, password, role, phone, hospital } = req.body;
 

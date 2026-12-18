@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser')
 const authRoutes = require('./routes/auth.routes');
+const inviteRoutes = require('./routes/invite.routes');
 const patientRoutes = require('./routes/patient.routes');
 const consultationRoutes = require("./routes/consultation.routes");
 const dashboardRoutes = require('./routes/dashboard.routes')
@@ -24,6 +25,7 @@ app.use(cors({
 }));
 
 app.use('/api/auth', authRoutes);
+app.use('/api/invites', inviteRoutes);
 app.use('/api/patient', patientRoutes);
 app.use('/api/consultation', consultationRoutes)
 app.use('/api/dashboard', dashboardRoutes)
