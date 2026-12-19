@@ -1,5 +1,10 @@
-const patientModel = require('../models/patient.model')
+const mongoose = require('mongoose');
+const patientModel = require('../models/patient.model');
 const { createAuditLog } = require("../services/audit.service");
+const {
+    validatePatientCreate,
+    validatePatientUpdate,
+} = require("../utils/patientValidation");
 
 function escapeRegex(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -13,6 +18,19 @@ function buildHospitalFilter(rawHospital) {
     return new RegExp(`^${escapeRegex(trimmed)}$`, "i");
 }
 
+function handleControllerError(res, context, err) {
+    if (err && (err.name === "ValidationError" || err.name === "CastError")) {
+        return res.status(400).json({
+            message: err.message
+        });
+    }
+
+    console.error(`${context} error:`, err.message);
+    return res.status(500).json({
+        message: "Something went wrong. Please try again."
+    });
+}
+
 async function createPatient(req,res){
     try{
         const userHospital = typeof req.user.hospital === "string" ? req.user.hospital.trim() : "";
@@ -22,26 +40,20 @@ async function createPatient(req,res){
             });
         }
 
-        const{
-            name,
-            age,
-            gender,
-            phone,
-            address,
-            bloodGroup,
-            medicalHistory
-        } = req.body;
+        const validation = validatePatientCreate(req.body);
+        if (validation.error) {
+            return res.status(400).json({
+                message: validation.error
+            });
+        }
 
+        // Server sets hospital, createdBy, consentRecordedAt, and consentRecordedBy
         const patient = await patientModel.create({
-            name,
-            age,
-            gender,
-            phone,
-            address,
-            bloodGroup,
-            medicalHistory,
+            ...validation.data,
             hospital: userHospital,
-            createdBy: req.user._id
+            createdBy: req.user._id,
+            consentRecordedAt: new Date(),
+            consentRecordedBy: req.user._id
         })
 
         await createAuditLog({
@@ -54,7 +66,7 @@ async function createPatient(req,res){
 
         return res.status(201).json({message:"Patient created successfully",patient})
     }catch(error){
-        return res.status(500).json({message:error.message})
+        return handleControllerError(res, "createPatient", error);
     }
 }
 
@@ -75,14 +87,18 @@ async function getPatients(req,res){
         count: patients.length,
         patients})
     }catch(error){
-        return res.status(500).json({
-            message:error.message
-        })
+        return handleControllerError(res, "getPatients", error);
     }
 }
 
 async function getPatientById(req,res){
     try{
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid patient id"
+            });
+        }
+
         const hospitalFilter = buildHospitalFilter(req.user.hospital);
         if (!hospitalFilter) {
             return res.status(404).json({
@@ -100,19 +116,31 @@ async function getPatientById(req,res){
                 message: "Patient not found"
             })
         }
+
+        await createAuditLog({
+            user: req.user._id,
+            patient: patient._id,
+            action: "PATIENT_VIEWED",
+            description: "Viewed patient record"
+        });
+
         return res.status(200).json({
             patient
         })
     }catch(err){
-        return res.status(500).json({
-            message: err.message
-        })
+        return handleControllerError(res, "getPatientById", err);
     }
 
 }
 
 async function updatePatient(req,res){
     try{
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(400).json({
+                message: "Invalid patient id"
+            });
+        }
+
         const hospitalFilter = buildHospitalFilter(req.user.hospital);
         if (!hospitalFilter) {
             return res.status(404).json({
@@ -129,34 +157,43 @@ async function updatePatient(req,res){
                 message: "Patient not found"
             })
         }
-        const {
-            name,
-            age,
-            gender,
-            phone,
-            address,
-            bloodGroup,
-            medicalHistory
-        } = req.body
 
-        patient.name = name ?? patient.name;
-        patient.age = age ?? patient.age;
-        patient.gender = gender ?? patient.gender;
-        patient.phone = phone ?? patient.phone;
-        patient.address = address ?? patient.address;
-        patient.bloodGroup = bloodGroup ?? patient.bloodGroup;
-        patient.medicalHistory = medicalHistory ?? patient.medicalHistory;
+        const validation = validatePatientUpdate(req.body);
+        if (validation.error) {
+            return res.status(400).json({
+                message: validation.error
+            });
+        }
 
-        await patient.save();
+        // Track only field names that changed so audit logs never store patient field values
+        const changedFields = [];
+        for (const [field, nextValue] of Object.entries(validation.data)) {
+            if (patient[field] !== nextValue) {
+                changedFields.push(field);
+                patient[field] = nextValue;
+            }
+        }
+
+        // Validate only modified fields so updating legacy patients without consent fields does not fail
+        await patient.save({ validateModifiedOnly: true });
+
+        await createAuditLog({
+            user: req.user._id,
+            patient: patient._id,
+            action: "PATIENT_UPDATED",
+            description:
+                changedFields.length > 0
+                    ? `Updated patient fields: ${changedFields.join(", ")}`
+                    : "Saved patient record with no field changes",
+            metadata: { changedFields }
+        });
 
         return res.status(200).json({
             message: "Patient updated successfully",
             patient
         })
     }catch(err){
-        return res.status(500).json({
-            message: err.message
-        })
+        return handleControllerError(res, "updatePatient", err);
     }
 
 }

@@ -36,6 +36,31 @@ const patientSchema = new mongoose.Schema(
         type: String
     },
 
+    abhaNumber: {
+        type: String,
+        trim: true
+    },
+
+    consentGiven: {
+        type: Boolean,
+        required: true
+    },
+
+    consentBasis: {
+        type: String,
+        enum: ["patient", "family", "emergency"],
+        required: true
+    },
+
+    consentRecordedAt: {
+        type: Date
+    },
+
+    consentRecordedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user"
+    },
+
     hospital: {
         type: String,
         required: true,

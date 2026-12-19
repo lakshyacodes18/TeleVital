@@ -22,6 +22,9 @@ const auditSchema = new mongoose.Schema(
             type: String,
             enum: [
                 "PATIENT_CREATED",
+                "PATIENT_VIEWED",
+                "PATIENT_UPDATED",
+                "PATIENT_SEARCHED",
                 "CONSULTATION_CREATED",
                 "CONSULTATION_ACCEPTED",
                 "CONSULTATION_COMPLETED",
