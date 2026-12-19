@@ -36,9 +36,15 @@ const patientSchema = new mongoose.Schema(
         type: String
     },
 
+    hospital: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
     createdBy: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        ref: "user",
         required: true
     }
 },

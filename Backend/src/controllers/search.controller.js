@@ -5,7 +5,7 @@ async function search(req, res) {
     try {
         const { q } = req.query;
 
-        const searchResults = await globalSearch(q || "");
+        const searchResults = await globalSearch(typeof q === "string" ? q : "", req.user);
 
         return res.status(200).json({
             message: "Search completed successfully",

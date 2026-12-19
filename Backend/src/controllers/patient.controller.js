@@ -1,8 +1,27 @@
 const patientModel = require('../models/patient.model')
 const { createAuditLog } = require("../services/audit.service");
 
+function escapeRegex(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildHospitalFilter(rawHospital) {
+    const trimmed = typeof rawHospital === "string" ? rawHospital.trim() : "";
+    if (!trimmed) {
+        return null;
+    }
+    return new RegExp(`^${escapeRegex(trimmed)}$`, "i");
+}
+
 async function createPatient(req,res){
     try{
+        const userHospital = typeof req.user.hospital === "string" ? req.user.hospital.trim() : "";
+        if (!userHospital) {
+            return res.status(403).json({
+                message: "Your account is not linked to a hospital."
+            });
+        }
+
         const{
             name,
             age,
@@ -21,6 +40,7 @@ async function createPatient(req,res){
             address,
             bloodGroup,
             medicalHistory,
+            hospital: userHospital,
             createdBy: req.user._id
         })
 
@@ -40,8 +60,16 @@ async function createPatient(req,res){
 
 async function getPatients(req,res){
     try{
+        const hospitalFilter = buildHospitalFilter(req.user.hospital);
+        if (!hospitalFilter) {
+            return res.status(200).json({
+                count: 0,
+                patients: []
+            });
+        }
+
         const patients = await patientModel.find({
-            createdBy: req.user._id
+            hospital: hospitalFilter
         }).sort({createdAt:-1})
         return res.status(200).json({
         count: patients.length,
@@ -55,9 +83,16 @@ async function getPatients(req,res){
 
 async function getPatientById(req,res){
     try{
+        const hospitalFilter = buildHospitalFilter(req.user.hospital);
+        if (!hospitalFilter) {
+            return res.status(404).json({
+                message: "Patient not found"
+            })
+        }
+
         const patient = await patientModel.findOne({
             _id: req.params.id,
-            createdBy: req.user._id
+            hospital: hospitalFilter
         })
 
         if(!patient){
@@ -78,9 +113,16 @@ async function getPatientById(req,res){
 
 async function updatePatient(req,res){
     try{
+        const hospitalFilter = buildHospitalFilter(req.user.hospital);
+        if (!hospitalFilter) {
+            return res.status(404).json({
+                message: "Patient not found"
+            })
+        }
+
         const patient = await patientModel.findOne({
             _id: req.params.id,
-            createdBy: req.user.id
+            hospital: hospitalFilter
         })
         if(!patient){
             return res.status(404).json({

@@ -1,10 +1,22 @@
 const patientModel = require("../models/patient.model");
 const consultationModel = require("../models/consultation.model");
 
-async function globalSearch(query) {
+function escapeRegex(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildHospitalFilter(rawHospital) {
+    const trimmed = typeof rawHospital === "string" ? rawHospital.trim() : "";
+    if (!trimmed) {
+        return null;
+    }
+    return new RegExp(`^${escapeRegex(trimmed)}$`, "i");
+}
+
+async function globalSearch(query, user) {
     try {
 
-        query = query.trim();
+        query = typeof query === "string" ? query.trim() : "";
 
         if (!query) {
             return {
@@ -15,29 +27,46 @@ async function globalSearch(query) {
             };
         }
 
-        const searchRegex = new RegExp(query, "i");
+        const searchRegex = new RegExp(escapeRegex(query), "i");
+        const hospitalFilter = buildHospitalFilter(user && user.hospital);
 
         const [patients, consultations] = await Promise.all([
 
-            patientModel.find({
-                $or: [
-                    { name: searchRegex },
-                    { phone: searchRegex },
-                    { bloodGroup: searchRegex }
-                ]
-            })
-            .limit(10),
+            hospitalFilter
+                ? patientModel.find({
+                    hospital: hospitalFilter,
+                    $or: [
+                        { name: searchRegex },
+                        { phone: searchRegex },
+                        { bloodGroup: searchRegex }
+                    ]
+                })
+                .select("name age gender phone")
+                .limit(10)
+                : Promise.resolve([]),
 
-            consultationModel.find({
-                $or: [
-                    { status: searchRegex },
-                    { priority: searchRegex }
-                ]
-            })
-            .populate("patient", "name age gender bloodGroup")
-            .populate("doctor", "name")
-            .populate("paramedic", "name")
-            .limit(10)
+            user && user._id
+                ? consultationModel.find({
+                    $and: [
+                        {
+                            $or: [
+                                { createdBy: user._id },
+                                { doctor: user._id }
+                            ]
+                        },
+                        {
+                            $or: [
+                                { status: searchRegex },
+                                { priority: searchRegex }
+                            ]
+                        }
+                    ]
+                })
+                .populate("patient", "name age gender")
+                .populate("doctor", "name")
+                .populate("paramedic", "name")
+                .limit(10)
+                : Promise.resolve([])
         ]);
 
         return {
