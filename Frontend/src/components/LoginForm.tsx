@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { loginUser, type AuthUser } from '../data/auth.ts'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.tsx'
+import { loginUser } from '../data/auth.ts'
 
 // Simple pattern to catch clearly malformed emails before making a network request
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -25,6 +26,9 @@ function AlertIcon({ className = 'h-4 w-4' }: { className?: string }) {
 }
 
 export function LoginForm() {
+  const { signIn } = useAuth()
+  const navigate = useNavigate()
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [keepSignedIn, setKeepSignedIn] = useState(false)
@@ -35,7 +39,6 @@ export function LoginForm() {
   const [serverError, setServerError] = useState('')
   const [showForgotHint, setShowForgotHint] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [signedInUser, setSignedInUser] = useState<AuthUser | null>(null)
 
   const validateFields = (): boolean => {
     const trimmedEmail = email.trim()
@@ -81,46 +84,8 @@ export function LoginForm() {
 
     // Clear the password from component state once the server issues the session cookie
     setPassword('')
-    setSignedInUser(result.user)
-  }
-
-  if (signedInUser) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="w-full max-w-md rounded-2xl border border-line bg-card p-6 text-center shadow-xs sm:p-8"
-      >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
-          <svg
-            className="h-6 w-6"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth="2.5"
-            stroke="currentColor"
-            aria-hidden="true"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-          </svg>
-        </div>
-
-        <h1 className="mt-5 font-serif text-3xl font-normal text-ink">
-          You're signed in as {signedInUser.name}
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          Your workspace dashboards will open here as the next pages are built.
-        </p>
-
-        <div className="mt-7">
-          <Link
-            to="/"
-            className="inline-flex w-full items-center justify-center rounded-full bg-primary px-6 py-3.5 text-base font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            Back to home
-          </Link>
-        </div>
-      </div>
-    )
+    signIn(result.user)
+    navigate('/home', { replace: true })
   }
 
   return (

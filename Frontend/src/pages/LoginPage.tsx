@@ -1,7 +1,16 @@
+import { Navigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.tsx'
 import { Logo } from '../components/Logo.tsx'
 import { LoginForm } from '../components/LoginForm.tsx'
 
 export default function LoginPage() {
+  const { status } = useAuth()
+
+  // Redirect users who already hold a valid session straight to their workspace
+  if (status === 'signedIn') {
+    return <Navigate to="/home" replace />
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-cream text-ink">
       {/* Minimal header with the brand logo linking back to the welcome page */}
@@ -13,7 +22,17 @@ export default function LoginPage() {
 
       {/* Centred login card */}
       <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6">
-        <LoginForm />
+        {status === 'checking' ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="w-full max-w-md rounded-2xl border border-line bg-card p-6 text-center shadow-xs sm:p-8"
+          >
+            <p className="text-base text-ink">Checking your session…</p>
+          </div>
+        ) : (
+          <LoginForm />
+        )}
       </main>
 
       {/* Quiet footer landmark */}
