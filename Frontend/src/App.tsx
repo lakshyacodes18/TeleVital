@@ -1,11 +1,26 @@
-import { Routes, Route } from 'react-router-dom'
-import { AuthProvider } from './auth/AuthContext.tsx'
+import type { ReactNode } from 'react'
+import { Navigate, Routes, Route } from 'react-router-dom'
+import { AuthProvider, useAuth } from './auth/AuthContext.tsx'
 import { ProtectedRoute } from './auth/ProtectedRoute.tsx'
+import { AppShell } from './components/app/AppShell.tsx'
 import WelcomePage from './pages/WelcomePage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import JoinPage from './pages/JoinPage.tsx'
 import AppHomePage from './pages/AppHomePage.tsx'
+import PatientsPage from './pages/PatientsPage.tsx'
+import RegisterPatientPage from './pages/RegisterPatientPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
+
+// Restricts Health worker pages so doctor accounts are redirected back to /home
+function HealthWorkerRoute({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+
+  if (user?.role === 'doctor') {
+    return <Navigate to="/home" replace />
+  }
+
+  return <AppShell>{children}</AppShell>
+}
 
 // Top-level routing configuration for TeleVital
 function App() {
@@ -24,6 +39,26 @@ function App() {
           element={
             <ProtectedRoute>
               <AppHomePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/patients"
+          element={
+            <ProtectedRoute>
+              <HealthWorkerRoute>
+                <PatientsPage />
+              </HealthWorkerRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/patients/new"
+          element={
+            <ProtectedRoute>
+              <HealthWorkerRoute>
+                <RegisterPatientPage />
+              </HealthWorkerRoute>
             </ProtectedRoute>
           }
         />

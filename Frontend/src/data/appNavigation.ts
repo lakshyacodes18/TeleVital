@@ -17,7 +17,7 @@ export type AppNavItem = {
 // Single source of truth for Health worker workspace navigation across desktop and mobile bars
 export const healthWorkerNavItems: AppNavItem[] = [
   { label: 'Home', href: '/home', icon: 'home', built: true },
-  { label: 'Patients', href: '/patients', icon: 'patients', built: false },
+  { label: 'Patients', href: '/patients', icon: 'patients', built: true },
   {
     label: 'New referral',
     href: '/referrals/new',
