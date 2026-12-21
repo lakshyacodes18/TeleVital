@@ -193,7 +193,10 @@ export default function PatientsPage() {
         <ul aria-label="Registered patients" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {patients.map((patient) => (
             <li key={patient._id}>
-              <article className="h-full rounded-2xl border border-line bg-card p-5 shadow-xs">
+              <Link
+                to={`/patients/${patient._id}`}
+                className="block h-full rounded-2xl border border-line bg-card p-5 shadow-xs transition hover:border-primary/50 hover:bg-sand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
                 <h2 className="font-serif text-xl font-normal text-ink">
                   {patient.name}
                 </h2>
@@ -203,7 +206,7 @@ export default function PatientsPage() {
                 <p className="mt-3 text-sm font-medium text-ink">
                   {patient.phone}
                 </p>
-              </article>
+              </Link>
             </li>
           ))}
         </ul>

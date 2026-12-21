@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
 import {
   createPatient,
+  updatePatient,
   type ConsentBasis,
   type Patient,
   type PatientGender,
@@ -49,17 +50,37 @@ type FieldErrors = {
   consentBasis?: string
 }
 
-export function PatientForm() {
-  const { signOut } = useAuth()
+type PatientFormProps = {
+  // When initialValues is provided, the form edits an existing patient and hides consent fields
+  initialValues?: Patient
+  submitLabel?: string
+  onCancel?: () => void
+  onSaved?: (patient: Patient) => void
+}
 
-  const [name, setName] = useState('')
-  const [age, setAge] = useState('')
-  const [gender, setGender] = useState<PatientGender | ''>('')
-  const [phone, setPhone] = useState('')
-  const [address, setAddress] = useState('')
-  const [bloodGroup, setBloodGroup] = useState('')
-  const [medicalHistory, setMedicalHistory] = useState('')
-  const [abhaNumber, setAbhaNumber] = useState('')
+export function PatientForm({
+  initialValues,
+  submitLabel,
+  onCancel,
+  onSaved,
+}: PatientFormProps) {
+  const { signOut } = useAuth()
+  const isEditMode = Boolean(initialValues)
+
+  const [name, setName] = useState(initialValues?.name ?? '')
+  const [age, setAge] = useState(
+    initialValues !== undefined ? String(initialValues.age) : ''
+  )
+  const [gender, setGender] = useState<PatientGender | ''>(
+    initialValues?.gender ?? ''
+  )
+  const [phone, setPhone] = useState(initialValues?.phone ?? '')
+  const [address, setAddress] = useState(initialValues?.address ?? '')
+  const [bloodGroup, setBloodGroup] = useState(initialValues?.bloodGroup ?? '')
+  const [medicalHistory, setMedicalHistory] = useState(
+    initialValues?.medicalHistory ?? ''
+  )
+  const [abhaNumber, setAbhaNumber] = useState(initialValues?.abhaNumber ?? '')
   const [consentGiven, setConsentGiven] = useState(false)
   const [consentBasis, setConsentBasis] = useState<ConsentBasis | ''>('')
 
@@ -143,13 +164,15 @@ export function PatientForm() {
       }
     }
 
-    if (!consentGiven) {
-      nextErrors.consentGiven =
-        'Confirm patient consent before saving this record.'
-    }
+    if (!isEditMode) {
+      if (!consentGiven) {
+        nextErrors.consentGiven =
+          'Confirm patient consent before saving this record.'
+      }
 
-    if (!consentBasis) {
-      nextErrors.consentBasis = 'Select who gave consent.'
+      if (!consentBasis) {
+        nextErrors.consentBasis = 'Select who gave consent.'
+      }
     }
 
     setErrors(nextErrors)
@@ -160,22 +183,53 @@ export function PatientForm() {
     e.preventDefault()
     setServerError('')
 
-    if (!validateFields() || !gender || !consentBasis) {
+    if (!validateFields() || !gender) {
       return
     }
 
-    setIsSaving(true)
-    const result = await createPatient({
+    const commonFields = {
       name: name.trim(),
       age: Number(age.trim()),
       gender,
       phone: phone.replace(/\s+/g, ''),
       address: address.trim(),
-      bloodGroup: bloodGroup || undefined,
-      medicalHistory: medicalHistory.trim() || undefined,
+      bloodGroup: bloodGroup || '',
+      medicalHistory: medicalHistory.trim(),
       abhaNumber: abhaNumber.trim()
         ? abhaNumber.replace(/[\s-]+/g, '')
-        : undefined,
+        : '',
+    }
+
+    setIsSaving(true)
+
+    if (isEditMode && initialValues) {
+      // Edit mode sends only editable fields and never touches consent, hospital, or createdBy
+      const result = await updatePatient(initialValues._id, commonFields)
+      setIsSaving(false)
+
+      if (!result.ok) {
+        if (result.unauthorized) {
+          await signOut()
+          return
+        }
+        setServerError(result.message)
+        return
+      }
+
+      onSaved?.(result.patient)
+      return
+    }
+
+    if (!consentBasis) {
+      setIsSaving(false)
+      return
+    }
+
+    const result = await createPatient({
+      ...commonFields,
+      bloodGroup: commonFields.bloodGroup || undefined,
+      medicalHistory: commonFields.medicalHistory || undefined,
+      abhaNumber: commonFields.abhaNumber || undefined,
       consentGiven: true,
       consentBasis,
     })
@@ -526,100 +580,102 @@ export function PatientForm() {
         )}
       </div>
 
-      {/* Patient consent section */}
-      <section
-        aria-labelledby="patient-consent-heading"
-        className="space-y-4 rounded-xl border border-line bg-sand/70 p-4 sm:p-5"
-      >
-        <h2
-          id="patient-consent-heading"
-          className="font-sans text-base font-semibold text-ink"
+      {/* Patient consent section (register mode only) */}
+      {!isEditMode && (
+        <section
+          aria-labelledby="patient-consent-heading"
+          className="space-y-4 rounded-xl border border-line bg-sand/70 p-4 sm:p-5"
         >
-          Patient consent
-        </h2>
+          <h2
+            id="patient-consent-heading"
+            className="font-sans text-base font-semibold text-ink"
+          >
+            Patient consent
+          </h2>
 
-        <div>
-          <label className="flex cursor-pointer items-start gap-3">
-            <input
-              id="patient-consent-checkbox"
-              type="checkbox"
-              checked={consentGiven}
-              onChange={(e) => {
-                setConsentGiven(e.target.checked)
-                clearFieldError('consentGiven')
-              }}
-              aria-invalid={Boolean(errors.consentGiven)}
-              aria-describedby={
-                errors.consentGiven ? 'patient-consent-error' : undefined
-              }
-              className="mt-1 h-4 w-4 shrink-0 rounded border-control accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            />
-            <span className="text-sm leading-relaxed text-ink">
-              I confirm the patient, or their representative, has agreed to
-              their details being recorded and shared with specialists for their
-              care.
-            </span>
-          </label>
-          {errors.consentGiven && (
-            <p
-              id="patient-consent-error"
-              role="alert"
-              aria-live="polite"
-              className="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink"
-            >
-              <AlertIcon className="h-4 w-4 text-primary-dark" />
-              <span>{errors.consentGiven}</span>
-            </p>
-          )}
-        </div>
-
-        <fieldset
-          aria-invalid={Boolean(errors.consentBasis)}
-          aria-describedby={
-            errors.consentBasis ? 'patient-consent-basis-error' : undefined
-          }
-        >
-          <legend className="text-sm font-medium text-ink">
-            Consent given by
-          </legend>
-          <div className="mt-2 space-y-2">
-            {CONSENT_BASIS_OPTIONS.map((option) => (
-              <label
-                key={option.value}
-                className="flex cursor-pointer items-center gap-2.5 text-sm text-ink"
+          <div>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                id="patient-consent-checkbox"
+                type="checkbox"
+                checked={consentGiven}
+                onChange={(e) => {
+                  setConsentGiven(e.target.checked)
+                  clearFieldError('consentGiven')
+                }}
+                aria-invalid={Boolean(errors.consentGiven)}
+                aria-describedby={
+                  errors.consentGiven ? 'patient-consent-error' : undefined
+                }
+                className="mt-1 h-4 w-4 shrink-0 rounded border-control accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              />
+              <span className="text-sm leading-relaxed text-ink">
+                I confirm the patient, or their representative, has agreed to
+                their details being recorded and shared with specialists for
+                their care.
+              </span>
+            </label>
+            {errors.consentGiven && (
+              <p
+                id="patient-consent-error"
+                role="alert"
+                aria-live="polite"
+                className="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink"
               >
-                <input
-                  type="radio"
-                  name="consentBasis"
-                  value={option.value}
-                  checked={consentBasis === option.value}
-                  onChange={() => {
-                    setConsentBasis(option.value)
-                    clearFieldError('consentBasis')
-                  }}
-                  className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                />
-                <span>{option.label}</span>
-              </label>
-            ))}
+                <AlertIcon className="h-4 w-4 text-primary-dark" />
+                <span>{errors.consentGiven}</span>
+              </p>
+            )}
           </div>
-          {errors.consentBasis && (
-            <p
-              id="patient-consent-basis-error"
-              role="alert"
-              aria-live="polite"
-              className="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink"
-            >
-              <AlertIcon className="h-4 w-4 text-primary-dark" />
-              <span>{errors.consentBasis}</span>
-            </p>
-          )}
-        </fieldset>
 
-        <p className="text-xs text-muted">
-          Note: this wording is a placeholder to be reviewed before real use.
-        </p>
-      </section>
+          <fieldset
+            aria-invalid={Boolean(errors.consentBasis)}
+            aria-describedby={
+              errors.consentBasis ? 'patient-consent-basis-error' : undefined
+            }
+          >
+            <legend className="text-sm font-medium text-ink">
+              Consent given by
+            </legend>
+            <div className="mt-2 space-y-2">
+              {CONSENT_BASIS_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer items-center gap-2.5 text-sm text-ink"
+                >
+                  <input
+                    type="radio"
+                    name="consentBasis"
+                    value={option.value}
+                    checked={consentBasis === option.value}
+                    onChange={() => {
+                      setConsentBasis(option.value)
+                      clearFieldError('consentBasis')
+                    }}
+                    className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+            {errors.consentBasis && (
+              <p
+                id="patient-consent-basis-error"
+                role="alert"
+                aria-live="polite"
+                className="mt-2 flex items-center gap-1.5 text-sm font-medium text-ink"
+              >
+                <AlertIcon className="h-4 w-4 text-primary-dark" />
+                <span>{errors.consentBasis}</span>
+              </p>
+            )}
+          </fieldset>
+
+          <p className="text-xs text-muted">
+            Note: this wording is a placeholder to be reviewed before real use.
+          </p>
+        </section>
+      )}
 
       {/* Server error above submit button */}
       {serverError && (
@@ -639,15 +695,28 @@ export function PatientForm() {
           disabled={isSaving}
           className="inline-flex w-full items-center justify-center rounded-full bg-primary px-7 py-3.5 text-base font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
-          {isSaving ? 'Saving…' : 'Register patient'}
+          {isSaving
+            ? 'Saving…'
+            : (submitLabel ??
+              (isEditMode ? 'Save changes' : 'Register patient'))}
         </button>
 
-        <Link
-          to="/patients"
-          className="inline-flex w-full items-center justify-center rounded-full border border-ink/25 bg-cream px-6 py-3.5 text-base font-semibold text-ink transition hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
-        >
-          Back to patients
-        </Link>
+        {onCancel ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="inline-flex w-full items-center justify-center rounded-full border border-ink/25 bg-cream px-6 py-3.5 text-base font-semibold text-ink transition hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
+          >
+            Cancel
+          </button>
+        ) : (
+          <Link
+            to="/patients"
+            className="inline-flex w-full items-center justify-center rounded-full border border-ink/25 bg-cream px-6 py-3.5 text-base font-semibold text-ink transition hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
+          >
+            Back to patients
+          </Link>
+        )}
       </div>
     </form>
   )

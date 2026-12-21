@@ -12,6 +12,9 @@ export type Patient = {
   bloodGroup?: string
   medicalHistory?: string
   abhaNumber?: string
+  consentGiven?: boolean
+  consentBasis?: ConsentBasis
+  consentRecordedAt?: string
 }
 
 export type NewPatientInput = {
@@ -27,6 +30,17 @@ export type NewPatientInput = {
   consentBasis: ConsentBasis
 }
 
+export type UpdatePatientInput = {
+  name: string
+  age: number
+  gender: PatientGender
+  phone: string
+  address: string
+  bloodGroup?: string
+  medicalHistory?: string
+  abhaNumber?: string
+}
+
 export type ListPatientsResult =
   | { ok: true; patients: Patient[] }
   | { ok: false; message: string; unauthorized?: boolean }
@@ -38,6 +52,15 @@ export type SearchPatientsResult =
 export type CreatePatientResult =
   | { ok: true; patient: Patient; message: string }
   | { ok: false; message: string; unauthorized?: boolean }
+
+export type PatientResult =
+  | { ok: true; patient: Patient; message?: string }
+  | {
+      ok: false
+      message: string
+      unauthorized?: boolean
+      notFound?: boolean
+    }
 
 const NETWORK_ERROR_MESSAGE =
   "Can't reach the server. Check your connection and try again."
@@ -192,6 +215,107 @@ export async function createPatient(
       patient: patient as Patient,
       message,
     }
+  } catch {
+    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+}
+
+// Fetches one patient record by ID within the signed-in user's hospital
+export async function getPatient(id: string): Promise<PatientResult> {
+  try {
+    const response = await fetch(`/api/patient/${encodeURIComponent(id)}`, {
+      method: 'GET',
+      credentials: 'include',
+    })
+
+    if (response.status === 401) {
+      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+    }
+
+    if (response.status === 404 || response.status === 400) {
+      return {
+        ok: false,
+        notFound: true,
+        message: "We can't find this patient.",
+      }
+    }
+
+    const parsed = await parseJsonResponse(response)
+    if (!parsed.ok) {
+      return parsed
+    }
+
+    if (!response.ok) {
+      return { ok: false, message: getErrorMessage(parsed.data) }
+    }
+
+    const patient = parsed.data.patient
+    if (typeof patient !== 'object' || patient === null) {
+      return { ok: false, message: NETWORK_ERROR_MESSAGE }
+    }
+
+    return { ok: true, patient: patient as Patient }
+  } catch {
+    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+}
+
+// Updates editable patient fields only; hospital, createdBy, and consent fields stay untouched on the server
+export async function updatePatient(
+  id: string,
+  input: UpdatePatientInput
+): Promise<PatientResult> {
+  try {
+    const response = await fetch(`/api/patient/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        name: input.name,
+        age: input.age,
+        gender: input.gender,
+        phone: input.phone,
+        address: input.address,
+        bloodGroup: input.bloodGroup ?? '',
+        medicalHistory: input.medicalHistory ?? '',
+        abhaNumber: input.abhaNumber ?? '',
+      }),
+    })
+
+    if (response.status === 401) {
+      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+    }
+
+    if (response.status === 404) {
+      return {
+        ok: false,
+        notFound: true,
+        message: "We can't find this patient.",
+      }
+    }
+
+    const parsed = await parseJsonResponse(response)
+    if (!parsed.ok) {
+      return parsed
+    }
+
+    if (!response.ok) {
+      return { ok: false, message: getErrorMessage(parsed.data) }
+    }
+
+    const patient = parsed.data.patient
+    if (typeof patient !== 'object' || patient === null) {
+      return { ok: false, message: NETWORK_ERROR_MESSAGE }
+    }
+
+    const message =
+      typeof parsed.data.message === 'string' && parsed.data.message
+        ? parsed.data.message
+        : 'Patient updated successfully'
+
+    return { ok: true, patient: patient as Patient, message }
   } catch {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }
   }
