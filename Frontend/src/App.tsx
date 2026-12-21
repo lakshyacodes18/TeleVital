@@ -11,6 +11,8 @@ import PatientsPage from './pages/PatientsPage.tsx'
 import RegisterPatientPage from './pages/RegisterPatientPage.tsx'
 import PatientProfilePage from './pages/PatientProfilePage.tsx'
 import NewReferralPage from './pages/NewReferralPage.tsx'
+import CasesPage from './pages/CasesPage.tsx'
+import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 
 // Restricts Health worker pages so doctor accounts are redirected back to /home
@@ -80,6 +82,26 @@ function App() {
             <ProtectedRoute>
               <HealthWorkerRoute>
                 <NewReferralPage />
+              </HealthWorkerRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cases"
+          element={
+            <ProtectedRoute>
+              <HealthWorkerRoute>
+                <CasesPage />
+              </HealthWorkerRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cases/:id"
+          element={
+            <ProtectedRoute>
+              <HealthWorkerRoute>
+                <CaseDetailPage />
               </HealthWorkerRoute>
             </ProtectedRoute>
           }

@@ -16,8 +16,8 @@ import {
   StepSymptoms,
   StepUrgency,
   StepVitals,
-  UrgencyBadge,
 } from './ReferralSteps.tsx'
+import { UrgencyBadge } from './UrgencyBadge.tsx'
 
 const STEP_NAMES = [
   'Patient',
@@ -46,6 +46,7 @@ type PatientLookupState = {
 }
 
 type SentSummary = {
+  id: string
   patientName: string
   priority: ReferralPriority
   sentAt: string
@@ -316,6 +317,7 @@ export function ReferralForm({
     }
 
     const summary: SentSummary = {
+      id: result.referral._id,
       patientName: selectedPatient.name,
       priority: result.referral.priority,
       sentAt: formatSentTime(result.referral.createdAt),
@@ -371,10 +373,16 @@ export function ReferralForm({
         <p className="mt-3 text-sm text-muted">Sent {sentSummary.sentAt}</p>
         <p className="mt-1 text-base text-ink">Waiting for a specialist.</p>
 
-        <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
+          <Link
+            to={`/cases/${sentSummary.id}`}
+            className="inline-flex items-center justify-center rounded-full bg-primary px-6 py-3 text-base font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            View this case
+          </Link>
           <Link
             to="/patients"
-            className="inline-flex items-center justify-center rounded-full bg-primary px-6 py-3 text-base font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="inline-flex items-center justify-center rounded-full border border-ink/25 bg-cream px-6 py-3 text-base font-semibold text-ink transition hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             Back to patients
           </Link>
