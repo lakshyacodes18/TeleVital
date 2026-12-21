@@ -113,8 +113,50 @@ function validateReferralCreate(body) {
     };
 }
 
+function validateReferralComplete(body) {
+    if (!isPlainObject(body)) {
+        return { error: 'Invalid request body.' };
+    }
+
+    if (typeof body.diagnosis !== 'string' || body.diagnosis.trim().length < 1) {
+        return { error: 'Diagnosis is required.' };
+    }
+    const diagnosis = body.diagnosis.trim();
+    if (diagnosis.length > 1000) {
+        return { error: 'Diagnosis must be 1000 characters or fewer.' };
+    }
+
+    if (typeof body.prescription !== 'string' || body.prescription.trim().length < 1) {
+        return { error: 'Prescription is required.' };
+    }
+    const prescription = body.prescription.trim();
+    if (prescription.length > 3000) {
+        return { error: 'Prescription must be 3000 characters or fewer.' };
+    }
+
+    let doctorNotes = '';
+    if (body.doctorNotes !== undefined && body.doctorNotes !== null) {
+        if (typeof body.doctorNotes !== 'string') {
+            return { error: 'Doctor notes must be text.' };
+        }
+        doctorNotes = body.doctorNotes.trim();
+        if (doctorNotes.length > 2000) {
+            return { error: 'Doctor notes must be 2000 characters or fewer.' };
+        }
+    }
+
+    return {
+        data: {
+            diagnosis,
+            prescription,
+            doctorNotes,
+        },
+    };
+}
+
 module.exports = {
     RED_FLAGS,
     VALID_PRIORITIES,
     validateReferralCreate,
+    validateReferralComplete,
 };

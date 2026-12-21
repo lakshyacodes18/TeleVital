@@ -3,7 +3,32 @@ const consultationModel = require('../models/consultation.model')
 const patientModel = require('../models/patient.model')
 const { createAuditLog } = require("../services/audit.service");
 const notificationService = require("../services/notification.service");
-const { validateReferralCreate } = require("../utils/referralValidation");
+const { getIO } = require("../socket/socket");
+const {
+    validateReferralCreate,
+    validateReferralComplete,
+} = require("../utils/referralValidation");
+
+function formatDoctorVitals(vitals) {
+    if (!vitals) return {};
+    const out = {};
+    const keys = [
+        "bloodPressure",
+        "systolic",
+        "diastolic",
+        "respiratoryRate",
+        "heartRate",
+        "oxygenLevel",
+        "temperature",
+        "weight",
+    ];
+    for (const key of keys) {
+        if (vitals[key] !== undefined && vitals[key] !== null) {
+            out[key] = vitals[key];
+        }
+    }
+    return out;
+}
 
 function escapeRegex(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -98,6 +123,17 @@ async function createConsultation(req,res){
             description: `Referral created, priority ${consultation.priority}`
         });
 
+        try {
+            // Broadcast only non-identifying queue metadata to online specialist doctors
+            getIO().to("doctors").emit("newReferral", {
+                id: consultation._id,
+                priority: consultation.priority,
+                createdAt: consultation.createdAt,
+            });
+        } catch (socketErr) {
+            console.error("newReferral socket emit failed:", socketErr.message);
+        }
+
         return res.status(201).json({
             message: "Consultation created successfully",
             consultation
@@ -110,22 +146,70 @@ async function createConsultation(req,res){
 
 async function getWaitingConsultations(req,res){
     try{
-        const waitingConsultations = await consultationModel.find({
-                isActive: true,
-                status: "Waiting",
-                doctor: null
-            })
-            .populate(
-                "patient",
-                "name age gender bloodGroup"
-            )
-            .populate(
-                "paramedic",
-                "name hospital"
-            )
-            .sort({
-                createdAt: 1
-            });
+        // Sort explicitly by clinical urgency (Critical -> Urgent -> Routine), then oldest first, capped at 50
+        const waitingDocs = await consultationModel.aggregate([
+            {
+                $match: {
+                    isActive: true,
+                    status: "Waiting",
+                    doctor: null
+                }
+            },
+            {
+                $addFields: {
+                    priorityRank: {
+                        $switch: {
+                            branches: [
+                                { case: { $eq: ["$priority", "Critical"] }, then: 1 },
+                                { case: { $eq: ["$priority", "Urgent"] }, then: 2 },
+                                { case: { $eq: ["$priority", "Routine"] }, then: 3 }
+                            ],
+                            default: 4
+                        }
+                    }
+                }
+            },
+            {
+                $sort: {
+                    priorityRank: 1,
+                    createdAt: 1
+                }
+            },
+            {
+                $limit: 50
+            },
+            {
+                $lookup: {
+                    from: patientModel.collection.name,
+                    localField: "patient",
+                    foreignField: "_id",
+                    as: "patientDoc"
+                }
+            },
+            {
+                $unwind: {
+                    path: "$patientDoc",
+                    preserveNullAndEmptyArrays: true
+                }
+            }
+        ]);
+
+        // Expose only non-identifying triage fields before a specialist accepts the case
+        const waitingConsultations = waitingDocs.map((doc) => ({
+            id: doc._id,
+            priority: doc.priority,
+            symptoms: doc.symptoms,
+            redFlags: doc.redFlags || [],
+            vitals: formatDoctorVitals(doc.vitals),
+            createdAt: doc.createdAt,
+            hospital: doc.hospital || null,
+            patient: doc.patientDoc
+                ? {
+                    age: doc.patientDoc.age,
+                    gender: doc.patientDoc.gender
+                }
+                : null
+        }));
 
         return res.status(200).json({
             message: "Waiting consultations fetched successfully",
@@ -134,11 +218,7 @@ async function getWaitingConsultations(req,res){
         });
 
     } catch (err) {
-
-        return res.status(500).json({
-            message: err.message
-        });
-
+        return handleReferralError(res, "getWaitingConsultations", err);
     }
 }
 
@@ -199,7 +279,7 @@ async function acceptConsultation(req, res) {
             sender: req.user._id,
             consultation: consultation._id,
             type: "CONSULTATION_ACCEPTED",
-            message: `Dr. ${consultation.doctor.name} has accepted the consultation for ${consultation.patient.name}.`
+            message: "A specialist accepted your referral."
         });
         }catch(err){
         console.error("Notification creation failed:", err.message);
@@ -211,10 +291,7 @@ async function acceptConsultation(req, res) {
         });
 
     } catch (err) {
-
-        return res.status(500).json({
-            message: err.message
-        });
+        return handleReferralError(res, "acceptConsultation", err);
     }
 }
 
@@ -222,6 +299,12 @@ async function getConsultationById(req, res) {
     try {
 
         const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid referral id"
+            });
+        }
 
         const consultation = await consultationModel.findById(id)
 
@@ -236,15 +319,46 @@ async function getConsultationById(req, res) {
             });
         }
 
-        let hasAccess = false;
+        if (req.user.role === "doctor") {
+            // Before acceptance, Waiting cases expose only non-identifying triage fields plus status
+            if (consultation.status === "Waiting" && !consultation.doctor) {
+                return res.status(200).json({
+                    message: "Consultation fetched successfully",
+                    consultation: {
+                        id: consultation._id,
+                        status: consultation.status,
+                        priority: consultation.priority,
+                        symptoms: consultation.symptoms,
+                        redFlags: consultation.redFlags || [],
+                        vitals: formatDoctorVitals(consultation.vitals),
+                        createdAt: consultation.createdAt,
+                        hospital: consultation.hospital || null,
+                        patient: consultation.patient
+                            ? {
+                                age: consultation.patient.age,
+                                gender: consultation.patient.gender
+                            }
+                            : null
+                    }
+                });
+            }
 
-        if (
-            req.user.role === "doctor" &&
-            consultation.doctor &&
-            consultation.doctor._id.toString() === req.user._id.toString()
-        ) {
-            hasAccess = true;
+            if (
+                consultation.doctor &&
+                consultation.doctor._id.toString() === req.user._id.toString()
+            ) {
+                return res.status(200).json({
+                    message: "Consultation fetched successfully",
+                    consultation
+                });
+            }
+
+            return res.status(403).json({
+                message: "Access denied"
+            });
         }
+
+        let hasAccess = false;
 
         const paramedicHospitalFilter = buildHospitalFilter(req.user.hospital);
         if (
@@ -268,9 +382,7 @@ async function getConsultationById(req, res) {
         });
 
     } catch (err) {
-        return res.status(500).json({
-            message: err.message
-        });
+        return handleReferralError(res, "getConsultationById", err);
     }
 }
 
@@ -278,13 +390,14 @@ async function completeConsultation(req, res) {
     try {
 
         const { id } = req.params;
-        const { diagnosis, prescription, doctorNotes } = req.body;
-
-        if (!diagnosis?.trim() || !prescription?.trim()) {
+        const validation = validateReferralComplete(req.body);
+        if (validation.error) {
             return res.status(400).json({
-                message: "Diagnosis and prescription are required."
+                message: validation.error
             });
         }
+
+        const { diagnosis, prescription, doctorNotes } = validation.data;
 
         const now = new Date();
 
@@ -347,7 +460,7 @@ async function completeConsultation(req, res) {
             sender: req.user._id,
             consultation: consultation._id,
             type: "CONSULTATION_COMPLETED",
-            message: `Dr. ${consultation.doctor.name} has completed the consultation for ${consultation.patient.name}.`
+            message: "Advice is ready for your referral."
         });
     }catch(err){
         console.error("Notification creation failed:", err.message);
@@ -385,11 +498,7 @@ async function completeConsultation(req, res) {
         });
 
     } catch (err) {
-
-        return res.status(500).json({
-            message: err.message
-        });
-
+        return handleReferralError(res, "completeConsultation", err);
     }
 }
 
@@ -432,11 +541,7 @@ async function getMyActiveConsultations(req, res) {
         });
 
     } catch (err) {
-
-        return res.status(500).json({
-            message: err.message
-        });
-
+        return handleReferralError(res, "getMyActiveConsultations", err);
     }
 }
 
@@ -485,10 +590,7 @@ async function getMyCompletedConsultations(req, res) {
         });
 
     } catch (err) {
-
-        return res.status(500).json({
-            message: err.message
-        });
+        return handleReferralError(res, "getMyCompletedConsultations", err);
     }
 }
 

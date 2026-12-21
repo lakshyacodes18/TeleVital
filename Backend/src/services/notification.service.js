@@ -1,5 +1,5 @@
 const notificationModel = require("../models/notification.model");
-const { getIO, getUserSocket } = require("../socket/socket");
+const { getIO } = require("../socket/socket");
 
 
 async function createNotification({
@@ -18,6 +18,7 @@ async function createNotification({
         message
     });
 
+    // Populate only non-patient metadata so live socket payloads never leak patient names
     const populatedNotification = await notification.populate([
         {
             path: "sender",
@@ -25,17 +26,11 @@ async function createNotification({
         },
         {
             path: "consultation",
-            populate: {
-                path: "patient",
-                select: "name"
-            }
+            select: "status priority"
         }
     ]);
 
-    const socketId = getUserSocket(recipient);
-
-    if (socketId) {
-
+    try {
         const unreadCount = await notificationModel.countDocuments({
             recipient,
             isRead: false
@@ -43,18 +38,21 @@ async function createNotification({
         const SOCKET_EVENTS = {
             NEW_NOTIFICATION: "newNotification"
         };
+
         getIO()
-            .to(socketId)
+            .to(`user:${recipient.toString()}`)
             .emit(
-            SOCKET_EVENTS.NEW_NOTIFICATION,
-        {
-            notification: populatedNotification,
-            unreadCount
-        }
-    );
-    
-        console.log(`Notification sent to socket ${socketId}`);
+                SOCKET_EVENTS.NEW_NOTIFICATION,
+                {
+                    notification: populatedNotification,
+                    unreadCount
+                }
+            );
+    } catch (err) {
+        // Keep notification creation non-fatal if sockets are unavailable
+        console.error("Notification socket emit failed:", err.message);
     }
+
     return populatedNotification;
 }
 

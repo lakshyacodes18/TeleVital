@@ -3,8 +3,6 @@ const socketAuth = require("./socketAuth");
 
 let io;
 
-const connectedUsers = new Map();
-
 function initializeSocket(server) {
 
     io = new Server(server, {
@@ -20,15 +18,18 @@ function initializeSocket(server) {
 
         const userId = socket.user._id.toString();
 
-        connectedUsers.set(userId, socket.id);
+        // Join a per-user room so all open tabs for the same user receive live updates
+        socket.join(`user:${userId}`);
+
+        if (socket.user.role === "doctor") {
+            socket.join("doctors");
+        }
 
         console.log(
             `User ${socket.user.name} connected with socket ${socket.id}`
         );
 
         socket.on("disconnect", () => {
-            connectedUsers.delete(userId);
-
             console.log(
               `User ${socket.user.name} disconnected`
             );
@@ -44,12 +45,7 @@ function getIO() {
     return io;
 }
 
-function getUserSocket(userId) {
-    return connectedUsers.get(userId.toString());
-}
-
 module.exports = {
     initializeSocket,
     getIO,
-    getUserSocket
 };
