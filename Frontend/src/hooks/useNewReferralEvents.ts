@@ -1,0 +1,90 @@
+import { useEffect, useRef, useState } from 'react'
+import { io, type Socket } from 'socket.io-client'
+import { useAuth } from '../auth/AuthContext.tsx'
+import type { ReferralPriority } from '../data/referralOptions.ts'
+
+export type NewReferralEvent = {
+  id: string
+  priority: ReferralPriority
+  createdAt: string
+}
+
+export type NewReferralConnectionStatus = 'live' | 'offline'
+
+// Keeps socket connection and live event subscription out of page components so pages stay easy to read
+export function useNewReferralEvents(
+  onNewReferral: (event: NewReferralEvent) => void
+): { connectionStatus: NewReferralConnectionStatus } {
+  const { user, status } = useAuth()
+  const isDoctor = status === 'signedIn' && user?.role === 'doctor'
+
+  const [socketStatus, setSocketStatus] =
+    useState<NewReferralConnectionStatus>('offline')
+
+  // Hold the latest callback in a ref so updating parent handlers never tears down and reopens the socket
+  const onNewReferralRef = useRef(onNewReferral)
+  useEffect(() => {
+    onNewReferralRef.current = onNewReferral
+  }, [onNewReferral])
+
+  useEffect(() => {
+    if (!isDoctor) {
+      return
+    }
+
+    let isCancelled = false
+
+    // Same-origin Socket.IO request uses the Vite ws proxy and carries the httpOnly session cookie
+    const socket: Socket = io({
+      withCredentials: true,
+    })
+
+    socket.on('connect', () => {
+      if (!isCancelled) {
+        setSocketStatus('live')
+      }
+    })
+
+    socket.on('disconnect', () => {
+      if (!isCancelled) {
+        setSocketStatus('offline')
+      }
+    })
+
+    // Socket errors silently fall back to offline mode; the specialist can still use Refresh
+    socket.on('connect_error', () => {
+      if (!isCancelled) {
+        setSocketStatus('offline')
+      }
+    })
+
+    socket.on('newReferral', (payload: unknown) => {
+      if (isCancelled || typeof payload !== 'object' || payload === null) {
+        return
+      }
+
+      const raw = payload as Record<string, unknown>
+      if (
+        typeof raw.id === 'string' &&
+        typeof raw.priority === 'string' &&
+        typeof raw.createdAt === 'string'
+      ) {
+        onNewReferralRef.current({
+          id: raw.id,
+          priority: raw.priority as ReferralPriority,
+          createdAt: raw.createdAt,
+        })
+      }
+    })
+
+    return () => {
+      isCancelled = true
+      socket.disconnect()
+    }
+  }, [isDoctor])
+
+  // Derive offline whenever no specialist is signed in so sign-out needs no synchronous state reset
+  return {
+    connectionStatus: isDoctor ? socketStatus : 'offline',
+  }
+}

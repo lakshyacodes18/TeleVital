@@ -15,13 +15,26 @@ import NewReferralPage from './pages/NewReferralPage.tsx'
 import CasesPage from './pages/CasesPage.tsx'
 import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import AlertsPage from './pages/AlertsPage.tsx'
+import QueuePage from './pages/QueuePage.tsx'
+import SpecialistCasePage from './pages/SpecialistCasePage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 
-// Restricts Health worker pages so doctor accounts are redirected back to /home
+// Restricts Health worker pages so doctor accounts are redirected back to /queue
 function HealthWorkerRoute({ children }: { children: ReactNode }) {
   const { user } = useAuth()
 
   if (user?.role === 'doctor') {
+    return <Navigate to="/queue" replace />
+  }
+
+  return <AppShell>{children}</AppShell>
+}
+
+// Restricts Specialist pages so health worker accounts are redirected back to /home
+function DoctorRoute({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+
+  if (user?.role !== 'doctor') {
     return <Navigate to="/home" replace />
   }
 
@@ -116,6 +129,26 @@ function App() {
                 <HealthWorkerRoute>
                   <AlertsPage />
                 </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/queue"
+            element={
+              <ProtectedRoute>
+                <DoctorRoute>
+                  <QueuePage />
+                </DoctorRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/queue/:id"
+            element={
+              <ProtectedRoute>
+                <DoctorRoute>
+                  <SpecialistCasePage />
+                </DoctorRoute>
               </ProtectedRoute>
             }
           />

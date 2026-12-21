@@ -1,3 +1,5 @@
+import type { UserRole } from './auth.ts'
+
 export type AppNavIcon =
   | 'home'
   | 'patients'
@@ -5,6 +7,7 @@ export type AppNavIcon =
   | 'cases'
   | 'followups'
   | 'alerts'
+  | 'queue'
 
 export type AppNavItem = {
   label: string
@@ -28,3 +31,13 @@ export const healthWorkerNavItems: AppNavItem[] = [
   { label: 'Follow-ups', href: '/follow-ups', icon: 'followups', built: false },
   { label: 'Alerts', href: '/alerts', icon: 'alerts', built: true },
 ]
+
+// Single source of truth for Specialist workspace navigation
+export const doctorNavItems: AppNavItem[] = [
+  { label: 'Queue', href: '/queue', icon: 'queue', built: true },
+  { label: 'Alerts', href: '/alerts', icon: 'alerts', built: false },
+]
+
+export function getNavItemsForRole(role?: UserRole): AppNavItem[] {
+  return role === 'doctor' ? doctorNavItems : healthWorkerNavItems
+}

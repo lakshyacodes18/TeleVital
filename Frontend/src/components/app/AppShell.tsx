@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
 import {
-  healthWorkerNavItems,
+  getNavItemsForRole,
   type AppNavIcon,
   type AppNavItem,
 } from '../../data/appNavigation.ts'
@@ -102,6 +102,23 @@ function NavItemIcon({
           />
         </svg>
       )
+    case 'queue':
+      return (
+        <svg
+          className={className}
+          fill="none"
+          viewBox="0 0 24 24"
+          strokeWidth="1.75"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"
+          />
+        </svg>
+      )
     case 'alerts':
       return (
         <svg
@@ -130,11 +147,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
 
-  // Specialist workspace nav will get its own items when those pages are built
-  const navItems: AppNavItem[] =
-    user?.role === 'doctor'
-      ? [healthWorkerNavItems[0]]
-      : healthWorkerNavItems
+  const navItems: AppNavItem[] = getNavItemsForRole(user?.role)
+  const homePath = user?.role === 'doctor' ? '/queue' : '/home'
 
   const handleLogout = async () => {
     setLogoutError('')
@@ -155,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Top signed-in app header */}
       <header className="sticky top-0 z-40 border-b border-line bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-          <Logo to="/home" className="shrink-0 text-2xl sm:text-3xl" />
+          <Logo to={homePath} className="shrink-0 text-2xl sm:text-3xl" />
 
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             {/* User name and hospital shrink cleanly on narrow phone screens */}
@@ -186,7 +200,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <ul className="mx-auto flex max-w-6xl items-center gap-2 px-6 py-2 lg:px-8">
             {navItems.map((item) => {
-              const isActive = location.pathname === item.href
+              const isActive =
+                location.pathname === item.href ||
+                (item.href !== '/home' &&
+                  location.pathname.startsWith(`${item.href}/`))
 
               if (!item.built) {
                 return (
@@ -268,7 +285,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <ul className="flex items-stretch px-1 py-1.5">
           {navItems.map((item) => {
-            const isActive = location.pathname === item.href
+            const isActive =
+              location.pathname === item.href ||
+              (item.href !== '/home' &&
+                location.pathname.startsWith(`${item.href}/`))
 
             if (!item.built) {
               return (
