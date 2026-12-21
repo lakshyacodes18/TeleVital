@@ -21,7 +21,11 @@ const consultationSchema = new mongoose.Schema({
         required: true
     },
     vitals:{
+        // Kept for reading legacy records; new referrals write systolic and diastolic instead
         bloodPressure: String,
+        systolic: Number,
+        diastolic: Number,
+        respiratoryRate: Number,
         heartRate: Number,
         oxygenLevel: Number,
         temperature: Number,
@@ -30,12 +34,20 @@ const consultationSchema = new mongoose.Schema({
     priority:{
         type: String,
         enum:[
-            "Low",
-            "Medium",
-            "High",
-            "Critical"
+            "Critical",
+            "Urgent",
+            "Routine"
         ],
-        default: "Medium"
+        required: true
+    },
+    hospital:{
+        type: String,
+        required: true,
+        trim: true
+    },
+    redFlags:{
+        type: [String],
+        default: []
     },
     status: {
         type: String,
@@ -73,6 +85,13 @@ const consultationSchema = new mongoose.Schema({
     },
     completedAt:{
         type: Date
+    },
+    cancelledAt:{
+        type: Date
+    },
+    cancelledBy:{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user"
     }
 },{
     timestamps: true

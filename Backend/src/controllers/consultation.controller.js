@@ -1,13 +1,56 @@
+const mongoose = require('mongoose')
 const consultationModel = require('../models/consultation.model')
 const patientModel = require('../models/patient.model')
 const { createAuditLog } = require("../services/audit.service");
 const notificationService = require("../services/notification.service");
+const { validateReferralCreate } = require("../utils/referralValidation");
+
+function escapeRegex(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildHospitalFilter(rawHospital) {
+    const trimmed = typeof rawHospital === "string" ? rawHospital.trim() : "";
+    if (!trimmed) {
+        return null;
+    }
+    return new RegExp(`^${escapeRegex(trimmed)}$`, "i");
+}
+
+function handleReferralError(res, context, err) {
+    if (err && (err.name === "ValidationError" || err.name === "CastError")) {
+        return res.status(400).json({
+            message: "Invalid referral data."
+        });
+    }
+
+    console.error(`${context} error:`, err.message);
+    return res.status(500).json({
+        message: "Something went wrong. Please try again."
+    });
+}
 
 async function createConsultation(req,res){
     try{
-        const { patient, symptoms, vitals, priority} = req.body;
+        const validation = validateReferralCreate(req.body);
+        if (validation.error) {
+            return res.status(400).json({
+                message: validation.error
+            });
+        }
 
-        const patientAlreadyExists = await patientModel.findById(patient)
+        const userHospital = typeof req.user.hospital === "string" ? req.user.hospital.trim() : "";
+        const hospitalFilter = buildHospitalFilter(userHospital);
+        if (!hospitalFilter) {
+            return res.status(404).json({
+                message: "Patient not found"
+            });
+        }
+
+        const patientAlreadyExists = await patientModel.findOne({
+            _id: validation.data.patient,
+            hospital: hospitalFilter
+        })
 
         if(!patientAlreadyExists){
             return res.status(404).json({
@@ -15,8 +58,14 @@ async function createConsultation(req,res){
             })
         }
 
+        if (patientAlreadyExists.consentGiven !== true) {
+            return res.status(400).json({
+                message: "Consent has not been recorded for this patient."
+            });
+        }
+
         const consultationAlreadyExists = await consultationModel.findOne({
-            patient,
+            patient: patientAlreadyExists._id,
             isActive: true
         })
 
@@ -26,14 +75,17 @@ async function createConsultation(req,res){
             })
         }
 
+        // Server sets hospital, paramedic, and createdBy from the authenticated user
         const consultation = await consultationModel.create({
-            patient,
+            patient: patientAlreadyExists._id,
             doctor: null,
             paramedic: req.user._id,
             createdBy: req.user._id,
-            symptoms,
-            vitals,
-            priority,
+            hospital: userHospital,
+            symptoms: validation.data.symptoms,
+            vitals: validation.data.vitals,
+            priority: validation.data.priority,
+            redFlags: validation.data.redFlags,
             status: "Waiting",
             isActive: true,
         });
@@ -41,9 +93,10 @@ async function createConsultation(req,res){
         await createAuditLog({
             user: req.user._id,
             patient: patientAlreadyExists._id,
+            consultation: consultation._id,
             action: "CONSULTATION_CREATED",
-            description: `Submitted consultation for ${patientAlreadyExists.name}.`
-});
+            description: `Referral created, priority ${consultation.priority}`
+        });
 
         return res.status(201).json({
             message: "Consultation created successfully",
@@ -51,9 +104,7 @@ async function createConsultation(req,res){
         })
 
         }catch(err){
-            return res.status(500).json({
-            message: err.message
-        });
+            return handleReferralError(res, "createConsultation", err);
 }
 }
 
@@ -137,8 +188,9 @@ async function acceptConsultation(req, res) {
         await createAuditLog({
             user: req.user._id,
             patient: consultation.patient._id,
+            consultation: consultation._id,
             action: "CONSULTATION_ACCEPTED",
-            description: `Dr. ${consultation.doctor.name} accepted the consultation for ${consultation.patient.name}.`
+            description: `Doctor ${consultation.doctor.name} accepted referral`
         });
     try{
 
@@ -194,10 +246,12 @@ async function getConsultationById(req, res) {
             hasAccess = true;
         }
 
+        const paramedicHospitalFilter = buildHospitalFilter(req.user.hospital);
         if (
             req.user.role === "paramedic" &&
-            consultation.paramedic &&
-            consultation.paramedic._id.toString() === req.user._id.toString()
+            paramedicHospitalFilter &&
+            typeof consultation.hospital === "string" &&
+            paramedicHospitalFilter.test(consultation.hospital.trim())
         ) {
             hasAccess = true;
         }
@@ -283,8 +337,9 @@ async function completeConsultation(req, res) {
         await createAuditLog({
             user: req.user._id,
             patient: consultation.patient._id,
+            consultation: consultation._id,
             action: "CONSULTATION_COMPLETED",
-            description: `Dr. ${consultation.doctor.name} completed the consultation for ${consultation.patient.name}.`
+            description: `Doctor ${consultation.doctor.name} completed referral`
         });
     try{
         await notificationService.createNotification({
@@ -437,10 +492,80 @@ async function getMyCompletedConsultations(req, res) {
     }
 }
 
+async function cancelConsultation(req, res) {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid consultation id"
+            });
+        }
+
+        const hospitalFilter = buildHospitalFilter(req.user.hospital);
+        if (!hospitalFilter) {
+            return res.status(404).json({
+                message: "Referral not found, or it can no longer be cancelled."
+            });
+        }
+
+        const now = new Date();
+        // Atomically cancel only while the referral is still waiting and unassigned
+        const consultation = await consultationModel.findOneAndUpdate(
+            {
+                _id: id,
+                hospital: hospitalFilter,
+                status: "Waiting",
+                doctor: null,
+                isActive: true
+            },
+            {
+                $set: {
+                    status: "Cancelled",
+                    isActive: false,
+                    cancelledAt: now,
+                    cancelledBy: req.user._id
+                }
+            },
+            {
+                returnDocument: "after"
+            }
+        );
+
+        if (!consultation) {
+            return res.status(404).json({
+                message: "Referral not found, or it can no longer be cancelled."
+            });
+        }
+
+        await createAuditLog({
+            user: req.user._id,
+            patient: consultation.patient,
+            consultation: consultation._id,
+            action: "CONSULTATION_CANCELLED",
+            description: "Referral cancelled while waiting"
+        });
+
+        return res.status(200).json({
+            message: "Referral cancelled."
+        });
+    } catch (err) {
+        return handleReferralError(res, "cancelConsultation", err);
+    }
+}
+
 async function getMyCreatedConsultations(req,res){
     try{
+        const hospitalFilter = buildHospitalFilter(req.user.hospital);
+        if (!hospitalFilter) {
+            return res.status(200).json({
+                totalConsultations: 0,
+                consultations: []
+            });
+        }
+
         const consultations = await consultationModel.find({
-            paramedic: req.user._id
+            hospital: hospitalFilter
         })
         .populate("patient", "name age gender phone address bloodGroup")
         .populate("doctor", "name hospital")
@@ -456,6 +581,10 @@ async function getMyCreatedConsultations(req,res){
             vitals: consultation.vitals,
 
             priority: consultation.priority,
+
+            hospital: consultation.hospital,
+
+            redFlags: consultation.redFlags || [],
 
             doctor: consultation.doctor
                 ? {
@@ -482,9 +611,7 @@ async function getMyCreatedConsultations(req,res){
             consultations: formattedConsultations
         });
     }catch(err){
-        return res.status(500).json({
-            message: err.message
-        })
+        return handleReferralError(res, "getMyCreatedConsultations", err);
     }
 }
 
@@ -493,6 +620,7 @@ module.exports = {
     createConsultation,
     getWaitingConsultations,
     acceptConsultation,
+    cancelConsultation,
     getConsultationById,
     completeConsultation,
     getMyActiveConsultations,

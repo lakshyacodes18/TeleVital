@@ -13,6 +13,7 @@ router.get('/completed',protect,authorizeRoles("doctor"),consultationController.
 router.get('/my-created',protect,authorizeRoles("paramedic"),consultationController.getMyCreatedConsultations)
 
 router.patch('/:id/accept',protect,authorizeRoles("doctor"),consultationController.acceptConsultation)
+router.patch('/:id/cancel',protect,authorizeRoles("paramedic"),consultationController.cancelConsultation)
 router.get('/:id',protect, authorizeRoles("doctor","paramedic"),consultationController.getConsultationById)
 router.patch('/:id/complete',protect,authorizeRoles("doctor"),consultationController.completeConsultation)
 
