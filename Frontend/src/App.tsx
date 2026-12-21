@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, Routes, Route } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthContext.tsx'
+import { AlertsProvider } from './alerts/AlertsContext.tsx'
 import { ProtectedRoute } from './auth/ProtectedRoute.tsx'
 import { AppShell } from './components/app/AppShell.tsx'
 import WelcomePage from './pages/WelcomePage.tsx'
@@ -13,6 +14,7 @@ import PatientProfilePage from './pages/PatientProfilePage.tsx'
 import NewReferralPage from './pages/NewReferralPage.tsx'
 import CasesPage from './pages/CasesPage.tsx'
 import CaseDetailPage from './pages/CaseDetailPage.tsx'
+import AlertsPage from './pages/AlertsPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 
 // Restricts Health worker pages so doctor accounts are redirected back to /home
@@ -30,85 +32,97 @@ function HealthWorkerRoute({ children }: { children: ReactNode }) {
 function App() {
   return (
     <AuthProvider>
-      <Routes>
-        {/* Root route and in-page clean URL routes without hash */}
-        <Route path="/" element={<WelcomePage />} />
-        <Route path="/how" element={<WelcomePage />} />
-        <Route path="/people" element={<WelcomePage />} />
-        <Route path="/faq" element={<WelcomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/join" element={<JoinPage />} />
-        <Route
-          path="/home"
-          element={
-            <ProtectedRoute>
-              <AppHomePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/patients"
-          element={
-            <ProtectedRoute>
-              <HealthWorkerRoute>
-                <PatientsPage />
-              </HealthWorkerRoute>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/patients/new"
-          element={
-            <ProtectedRoute>
-              <HealthWorkerRoute>
-                <RegisterPatientPage />
-              </HealthWorkerRoute>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/patients/:id"
-          element={
-            <ProtectedRoute>
-              <HealthWorkerRoute>
-                <PatientProfilePage />
-              </HealthWorkerRoute>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/referrals/new"
-          element={
-            <ProtectedRoute>
-              <HealthWorkerRoute>
-                <NewReferralPage />
-              </HealthWorkerRoute>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/cases"
-          element={
-            <ProtectedRoute>
-              <HealthWorkerRoute>
-                <CasesPage />
-              </HealthWorkerRoute>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/cases/:id"
-          element={
-            <ProtectedRoute>
-              <HealthWorkerRoute>
-                <CaseDetailPage />
-              </HealthWorkerRoute>
-            </ProtectedRoute>
-          }
-        />
-        {/* Catch-all route renders the friendly 404 page for unhandled paths */}
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <AlertsProvider>
+        <Routes>
+          {/* Root route and in-page clean URL routes without hash */}
+          <Route path="/" element={<WelcomePage />} />
+          <Route path="/how" element={<WelcomePage />} />
+          <Route path="/people" element={<WelcomePage />} />
+          <Route path="/faq" element={<WelcomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/join" element={<JoinPage />} />
+          <Route
+            path="/home"
+            element={
+              <ProtectedRoute>
+                <AppHomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/patients"
+            element={
+              <ProtectedRoute>
+                <HealthWorkerRoute>
+                  <PatientsPage />
+                </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/patients/new"
+            element={
+              <ProtectedRoute>
+                <HealthWorkerRoute>
+                  <RegisterPatientPage />
+                </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/patients/:id"
+            element={
+              <ProtectedRoute>
+                <HealthWorkerRoute>
+                  <PatientProfilePage />
+                </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/referrals/new"
+            element={
+              <ProtectedRoute>
+                <HealthWorkerRoute>
+                  <NewReferralPage />
+                </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cases"
+            element={
+              <ProtectedRoute>
+                <HealthWorkerRoute>
+                  <CasesPage />
+                </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cases/:id"
+            element={
+              <ProtectedRoute>
+                <HealthWorkerRoute>
+                  <CaseDetailPage />
+                </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/alerts"
+            element={
+              <ProtectedRoute>
+                <HealthWorkerRoute>
+                  <AlertsPage />
+                </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          {/* Catch-all route renders the friendly 404 page for unhandled paths */}
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AlertsProvider>
     </AuthProvider>
   )
 }

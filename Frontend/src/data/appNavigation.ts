@@ -26,5 +26,5 @@ export const healthWorkerNavItems: AppNavItem[] = [
   },
   { label: 'Cases', href: '/cases', icon: 'cases', built: true },
   { label: 'Follow-ups', href: '/follow-ups', icon: 'followups', built: false },
-  { label: 'Alerts', href: '/alerts', icon: 'alerts', built: false },
+  { label: 'Alerts', href: '/alerts', icon: 'alerts', built: true },
 ]

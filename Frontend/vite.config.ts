@@ -8,12 +8,17 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
-  // Forward /api requests to the local Express server so cookies share localhost:5173 in development
+  // Forward /api and /socket.io requests to the local Express server so cookies share localhost:5173
   server: {
     proxy: {
       '/api': {
         target: 'http://localhost:3000',
         changeOrigin: true,
+      },
+      '/socket.io': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+        ws: true,
       },
     },
   },

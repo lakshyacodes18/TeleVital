@@ -7,6 +7,7 @@ import {
   type AppNavItem,
 } from '../../data/appNavigation.ts'
 import { Logo } from '../Logo.tsx'
+import { AlertBell } from './AlertBell.tsx'
 
 function NavItemIcon({
   icon,
@@ -156,7 +157,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
           <Logo to="/home" className="shrink-0 text-2xl sm:text-3xl" />
 
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             {/* User name and hospital shrink cleanly on narrow phone screens */}
             <div className="min-w-0 text-right">
               <p className="truncate text-sm font-semibold text-ink">
@@ -164,6 +165,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               </p>
               <p className="truncate text-xs text-muted">{user?.hospital}</p>
             </div>
+
+            {user?.role === 'paramedic' && <AlertBell />}
 
             <button
               type="button"
