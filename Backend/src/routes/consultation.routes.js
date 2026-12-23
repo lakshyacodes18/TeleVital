@@ -11,9 +11,12 @@ router.get('/waiting',protect, authorizeRoles("doctor"),consultationController.g
 router.get('/my',protect,authorizeRoles("doctor"),consultationController.getMyActiveConsultations)
 router.get('/completed',protect,authorizeRoles("doctor"),consultationController.getMyCompletedConsultations)
 router.get('/my-created',protect,authorizeRoles("paramedic"),consultationController.getMyCreatedConsultations)
+// Declare literal /follow-ups before /:id routes so Express does not match "follow-ups" as a referral id
+router.get('/follow-ups',protect,authorizeRoles("paramedic"),consultationController.getFollowUps)
 
 router.patch('/:id/accept',protect,authorizeRoles("doctor"),consultationController.acceptConsultation)
 router.patch('/:id/cancel',protect,authorizeRoles("paramedic"),consultationController.cancelConsultation)
+router.patch('/:id/follow-up',protect,authorizeRoles("paramedic"),consultationController.recordFollowUp)
 router.get('/:id',protect, authorizeRoles("doctor","paramedic"),consultationController.getConsultationById)
 router.patch('/:id/complete',protect,authorizeRoles("doctor"),consultationController.completeConsultation)
 

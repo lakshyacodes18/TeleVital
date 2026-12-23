@@ -72,6 +72,49 @@ const consultationSchema = new mongoose.Schema({
     doctorNotes:{
         type: String
     },
+    followUp:{
+        requested:{
+            type: Boolean,
+            default: false
+        },
+        dueDate:{
+            type: String,
+            trim: true
+        },
+        instruction:{
+            type: String,
+            trim: true
+        },
+        status:{
+            type: String,
+            enum: [
+                "Open",
+                "Done"
+            ]
+        },
+        outcome:{
+            result:{
+                type: String,
+                enum: [
+                    "Better",
+                    "Same",
+                    "Worse",
+                    "NeedsReferral"
+                ]
+            },
+            note:{
+                type: String,
+                trim: true
+            },
+            recordedAt:{
+                type: Date
+            },
+            recordedBy:{
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "user"
+            }
+        }
+    },
     createdBy:{
         type: mongoose.Schema.Types.ObjectId,
         ref: "user",

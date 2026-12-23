@@ -1,13 +1,38 @@
 const mongoose = require('mongoose')
 const consultationModel = require('../models/consultation.model')
 const patientModel = require('../models/patient.model')
+const userModel = require('../models/user.model')
 const { createAuditLog } = require("../services/audit.service");
 const notificationService = require("../services/notification.service");
 const { getIO } = require("../socket/socket");
 const {
     validateReferralCreate,
     validateReferralComplete,
+    validateFollowUpOutcome,
 } = require("../utils/referralValidation");
+
+function formatFollowUp(followUp) {
+    if (!followUp || followUp.requested !== true) {
+        return { requested: false };
+    }
+
+    const hasOutcome = Boolean(followUp.outcome && followUp.outcome.result);
+
+    return {
+        requested: true,
+        dueDate: followUp.dueDate || null,
+        instruction: followUp.instruction || "",
+        status: followUp.status || null,
+        outcome: hasOutcome
+            ? {
+                result: followUp.outcome.result,
+                note: followUp.outcome.note || "",
+                recordedAt: followUp.outcome.recordedAt || null,
+                recordedBy: followUp.outcome.recordedBy || null,
+            }
+            : null,
+    };
+}
 
 function formatDoctorVitals(vitals) {
     if (!vitals) return {};
@@ -397,9 +422,22 @@ async function completeConsultation(req, res) {
             });
         }
 
-        const { diagnosis, prescription, doctorNotes } = validation.data;
+        const { diagnosis, prescription, doctorNotes, followUp } = validation.data;
 
         const now = new Date();
+
+        const updateFields = {
+            diagnosis,
+            prescription,
+            doctorNotes,
+            status: "Completed",
+            isActive: false,
+            completedAt: now
+        };
+
+        if (followUp) {
+            updateFields.followUp = followUp;
+        }
 
         const consultation = await consultationModel.findOneAndUpdate(
             {
@@ -408,14 +446,7 @@ async function completeConsultation(req, res) {
                 status: "Accepted",
                 isActive: true
             },
-            {
-                diagnosis,
-                prescription,
-                doctorNotes,
-                status: "Completed",
-                isActive: false,
-                completedAt: now
-            },
+            updateFields,
             {
                 returnDocument: "after",
                 runValidators: true
@@ -493,6 +524,7 @@ async function completeConsultation(req, res) {
                 diagnosis: consultation.diagnosis,
                 prescription: consultation.prescription,
                 doctorNotes: consultation.doctorNotes,
+                followUp: formatFollowUp(consultation.followUp),
                 completedAt: consultation.completedAt
             }
         });
@@ -701,6 +733,8 @@ async function getMyCreatedConsultations(req,res){
             prescription: consultation.prescription || null,
             doctorNotes: consultation.doctorNotes || null,
 
+            followUp: formatFollowUp(consultation.followUp),
+
             createdAt: consultation.createdAt,
 
             assignedAt: consultation.assignedAt,
@@ -717,6 +751,195 @@ async function getMyCreatedConsultations(req,res){
     }
 }
 
+async function getFollowUps(req, res) {
+    try {
+        const hospitalFilter = buildHospitalFilter(req.user.hospital);
+        if (!hospitalFilter) {
+            return res.status(200).json({
+                message: "Follow-ups fetched successfully",
+                count: 0,
+                followUps: []
+            });
+        }
+
+        // Open follow-ups come first sorted by earliest due date; Done follow-ups come after newest first
+        const docs = await consultationModel.aggregate([
+            {
+                $match: {
+                    hospital: hospitalFilter,
+                    status: "Completed",
+                    "followUp.requested": true
+                }
+            },
+            {
+                $addFields: {
+                    followUpStatusRank: {
+                        $cond: [{ $eq: ["$followUp.status", "Open"] }, 0, 1]
+                    },
+                    openDueDateKey: {
+                        $cond: [
+                            { $eq: ["$followUp.status", "Open"] },
+                            "$followUp.dueDate",
+                            null
+                        ]
+                    },
+                    doneTimeKey: {
+                        $cond: [
+                            { $eq: ["$followUp.status", "Done"] },
+                            { $ifNull: ["$followUp.outcome.recordedAt", "$completedAt"] },
+                            null
+                        ]
+                    }
+                }
+            },
+            {
+                $sort: {
+                    followUpStatusRank: 1,
+                    openDueDateKey: 1,
+                    doneTimeKey: -1,
+                    completedAt: -1
+                }
+            },
+            {
+                $limit: 100
+            },
+            {
+                $lookup: {
+                    from: patientModel.collection.name,
+                    localField: "patient",
+                    foreignField: "_id",
+                    as: "patientDoc"
+                }
+            },
+            {
+                $unwind: {
+                    path: "$patientDoc",
+                    preserveNullAndEmptyArrays: true
+                }
+            },
+            {
+                $lookup: {
+                    from: userModel.collection.name,
+                    localField: "doctor",
+                    foreignField: "_id",
+                    as: "doctorDoc"
+                }
+            },
+            {
+                $unwind: {
+                    path: "$doctorDoc",
+                    preserveNullAndEmptyArrays: true
+                }
+            }
+        ]);
+
+        const followUps = docs.map((doc) => {
+            const formattedFollowUp = formatFollowUp(doc.followUp);
+            return {
+                id: doc._id,
+                patient: doc.patientDoc
+                    ? {
+                        id: doc.patientDoc._id,
+                        name: doc.patientDoc.name,
+                        age: doc.patientDoc.age,
+                        gender: doc.patientDoc.gender,
+                        phone: doc.patientDoc.phone
+                    }
+                    : null,
+                priority: doc.priority,
+                followUp: {
+                    dueDate: formattedFollowUp.dueDate,
+                    instruction: formattedFollowUp.instruction,
+                    status: formattedFollowUp.status,
+                    outcome: formattedFollowUp.outcome
+                },
+                completedAt: doc.completedAt,
+                doctor: doc.doctorDoc ? { name: doc.doctorDoc.name } : null
+            };
+        });
+
+        return res.status(200).json({
+            message: "Follow-ups fetched successfully",
+            count: followUps.length,
+            followUps
+        });
+    } catch (err) {
+        return handleReferralError(res, "getFollowUps", err);
+    }
+}
+
+async function recordFollowUp(req, res) {
+    try {
+        const { id } = req.params;
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid referral id"
+            });
+        }
+
+        const validation = validateFollowUpOutcome(req.body);
+        if (validation.error) {
+            return res.status(400).json({
+                message: validation.error
+            });
+        }
+
+        const hospitalFilter = buildHospitalFilter(req.user.hospital);
+        if (!hospitalFilter) {
+            return res.status(404).json({
+                message: "Follow-up not found, or it has already been recorded."
+            });
+        }
+
+        const now = new Date();
+        // Atomically close only an Open, requested follow-up for a completed case in this hospital
+        const consultation = await consultationModel.findOneAndUpdate(
+            {
+                _id: id,
+                hospital: hospitalFilter,
+                status: "Completed",
+                "followUp.requested": true,
+                "followUp.status": "Open"
+            },
+            {
+                $set: {
+                    "followUp.status": "Done",
+                    "followUp.outcome": {
+                        result: validation.data.result,
+                        note: validation.data.note,
+                        recordedAt: now,
+                        recordedBy: req.user._id
+                    }
+                }
+            },
+            {
+                returnDocument: "after",
+                runValidators: true
+            }
+        );
+
+        if (!consultation) {
+            return res.status(404).json({
+                message: "Follow-up not found, or it has already been recorded."
+            });
+        }
+
+        await createAuditLog({
+            user: req.user._id,
+            patient: consultation.patient,
+            consultation: consultation._id,
+            action: "FOLLOWUP_RECORDED",
+            description: `Follow-up recorded, outcome ${validation.data.result}`
+        });
+
+        return res.status(200).json({
+            message: "Follow-up recorded."
+        });
+    } catch (err) {
+        return handleReferralError(res, "recordFollowUp", err);
+    }
+}
+
 
 module.exports = {
     createConsultation,
@@ -727,5 +950,7 @@ module.exports = {
     completeConsultation,
     getMyActiveConsultations,
     getMyCompletedConsultations,
-    getMyCreatedConsultations
+    getMyCreatedConsultations,
+    getFollowUps,
+    recordFollowUp
 }

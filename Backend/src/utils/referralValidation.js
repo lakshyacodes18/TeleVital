@@ -14,6 +14,11 @@ const RED_FLAGS = [
 
 const VALID_PRIORITIES = ['Critical', 'Urgent', 'Routine'];
 
+const VALID_FOLLOWUP_RESULTS = ['Better', 'Same', 'Worse', 'NeedsReferral'];
+
+const FOLLOWUP_MAX_DAYS_AHEAD = 90;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 const VITAL_BOUNDS = {
     heartRate: { min: 20, max: 250, label: 'Heart rate' },
     oxygenLevel: { min: 50, max: 100, label: 'Oxygen level' },
@@ -145,11 +150,115 @@ function validateReferralComplete(body) {
         }
     }
 
+    let followUp = null;
+    if (body.followUp !== undefined && body.followUp !== null) {
+        if (!isPlainObject(body.followUp)) {
+            return { error: 'Follow-up details must be an object.' };
+        }
+
+        if (typeof body.followUp.dueDate !== 'string') {
+            return { error: 'Follow-up due date is required in YYYY-MM-DD format.' };
+        }
+
+        const dueDate = body.followUp.dueDate.trim();
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
+        if (!match) {
+            return { error: 'Follow-up due date must be in YYYY-MM-DD format.' };
+        }
+
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        const dueUtcMs = Date.UTC(year, month - 1, day);
+        const parsedDueDate = new Date(dueUtcMs);
+
+        // Reject overflow dates such as 2026-02-30 that Date.UTC silently rolls into March
+        if (
+            parsedDueDate.getUTCFullYear() !== year ||
+            parsedDueDate.getUTCMonth() !== month - 1 ||
+            parsedDueDate.getUTCDate() !== day
+        ) {
+            return { error: 'Follow-up due date must be a valid calendar date.' };
+        }
+
+        const now = new Date();
+        const todayUtcMs = Date.UTC(
+            now.getUTCFullYear(),
+            now.getUTCMonth(),
+            now.getUTCDate()
+        );
+        const maxUtcMs = todayUtcMs + FOLLOWUP_MAX_DAYS_AHEAD * MS_PER_DAY;
+
+        if (dueUtcMs < todayUtcMs) {
+            return { error: 'Follow-up due date cannot be before today.' };
+        }
+        if (dueUtcMs > maxUtcMs) {
+            return { error: 'Follow-up due date cannot be more than 90 days ahead.' };
+        }
+
+        let instruction = '';
+        if (
+            body.followUp.instruction !== undefined &&
+            body.followUp.instruction !== null
+        ) {
+            if (typeof body.followUp.instruction !== 'string') {
+                return { error: 'Follow-up instruction must be text.' };
+            }
+            instruction = body.followUp.instruction.trim();
+            if (instruction.length > 500) {
+                return {
+                    error: 'Follow-up instruction must be 500 characters or fewer.',
+                };
+            }
+        }
+
+        followUp = {
+            requested: true,
+            dueDate,
+            instruction,
+            status: 'Open',
+        };
+    }
+
     return {
         data: {
             diagnosis,
             prescription,
             doctorNotes,
+            followUp,
+        },
+    };
+}
+
+function validateFollowUpOutcome(body) {
+    if (!isPlainObject(body)) {
+        return { error: 'Invalid request body.' };
+    }
+
+    if (
+        typeof body.result !== 'string' ||
+        !VALID_FOLLOWUP_RESULTS.includes(body.result)
+    ) {
+        return {
+            error: 'Result must be Better, Same, Worse, or NeedsReferral.',
+        };
+    }
+
+    let note = '';
+    if (body.note !== undefined && body.note !== null) {
+        if (typeof body.note !== 'string') {
+            return { error: 'Follow-up note must be text.' };
+        }
+        note = body.note.trim();
+        if (note.length > 1000) {
+            return { error: 'Follow-up note must be 1000 characters or fewer.' };
+        }
+    }
+
+    return {
+        data: {
+            result: body.result,
+            note,
         },
     };
 }
@@ -157,6 +266,8 @@ function validateReferralComplete(body) {
 module.exports = {
     RED_FLAGS,
     VALID_PRIORITIES,
+    VALID_FOLLOWUP_RESULTS,
     validateReferralCreate,
     validateReferralComplete,
+    validateFollowUpOutcome,
 };

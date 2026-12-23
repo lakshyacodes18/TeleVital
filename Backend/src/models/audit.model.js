@@ -29,6 +29,7 @@ const auditSchema = new mongoose.Schema(
                 "CONSULTATION_ACCEPTED",
                 "CONSULTATION_COMPLETED",
                 "CONSULTATION_CANCELLED",
+                "FOLLOWUP_RECORDED",
                 "AI_SUMMARY_GENERATED"
             ],
             required: true

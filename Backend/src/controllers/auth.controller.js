@@ -108,46 +108,43 @@ async function getProfile(req,res){
 
 // ─── Forgot Password ───────────────────────────────────────────────────────
 async function forgotPassword(req, res) {
+    const startMs = Date.now();
+    // Always return the same message to prevent user enumeration
+    const GENERIC_RESPONSE = {
+        message: "If an account exists with this email, a password reset link has been sent."
+    };
+
     try {
-        const { email } = req.body;
-        console.log("[forgotPassword] Request received for email:", email);
-
-        if (!email) {
-            return res.status(400).json({ message: "Email is required." });
+        const { email } = req.body || {};
+        if (typeof email !== "string") {
+            return res.status(400).json({ message: "Email is required" });
         }
 
-        // Always return the same message to prevent user enumeration
-        const GENERIC_RESPONSE = {
-            message: "If an account exists with this email, a password reset link has been sent."
-        };
-
-        const user = await userModel.findOne({ email });
-        if (!user) {
-            console.log("[forgotPassword] No user found for email:", email);
-            return res.status(200).json(GENERIC_RESPONSE);
+        const normalizedEmail = email.trim().toLowerCase();
+        if (!normalizedEmail) {
+            return res.status(400).json({ message: "Email is required" });
         }
 
-        console.log("[forgotPassword] User found:", user.email, "| role:", user.role);
+        const user = await userModel.findOne({ email: normalizedEmail });
 
-        // Generate a secure random plain token
-        const plainToken = crypto.randomBytes(32).toString('hex');
+        if (user) {
+            // Generate a secure random plain token
+            const plainToken = crypto.randomBytes(32).toString('hex');
 
-        // Hash before storing — never store the plain token in MongoDB
-        const hashedToken = crypto
-            .createHash('sha256')
-            .update(plainToken)
-            .digest('hex');
+            // Hash before storing — never store the plain token in MongoDB
+            const hashedToken = crypto
+                .createHash('sha256')
+                .update(plainToken)
+                .digest('hex');
 
-        user.resetPasswordToken = hashedToken;
-        user.resetPasswordExpire = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
-        await user.save();
-        console.log("[forgotPassword] Token saved to DB. Sending email to:", user.email);
+            user.resetPasswordToken = hashedToken;
+            user.resetPasswordExpire = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+            await user.save();
 
-        // Email the ORIGINAL (unhashed) token as part of the reset URL
-        const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${plainToken}`;
-        console.log("[forgotPassword] Reset URL:", resetUrl);
+            // Email the ORIGINAL (unhashed) token as part of the reset URL
+            const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${plainToken}`;
 
-        const html = `
+            const html = `
             <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:32px;">
                 <h2 style="color:#1e3a5f;">TeleVital — Password Reset</h2>
                 <p>You requested a password reset. Click the button below to set a new password.</p>
@@ -164,17 +161,26 @@ async function forgotPassword(req, res) {
             </div>
         `;
 
-        await sendEmail({
-            to: user.email,
-            subject: "TeleVital — Password Reset Link",
-            html,
-        });
+            // Send without blocking the HTTP response so SMTP latency never leaks whether an account exists
+            sendEmail({
+                to: user.email,
+                subject: "TeleVital — Password Reset Link",
+                html,
+            }).catch((emailErr) => {
+                console.error("[forgotPassword] Email send failed:", emailErr.message);
+            });
+        }
 
-        console.log("[forgotPassword] Email sent successfully to:", user.email);
+        // Pad response to a small fixed minimum floor to mask database save timing differences
+        const elapsedMs = Date.now() - startMs;
+        if (elapsedMs < 150) {
+            await new Promise((resolve) => setTimeout(resolve, 150 - elapsedMs));
+        }
+
         return res.status(200).json(GENERIC_RESPONSE);
     } catch (err) {
         console.error("[forgotPassword] ERROR:", err.message);
-        return res.status(500).json({ message: "Something went wrong. Please try again." });
+        return res.status(200).json(GENERIC_RESPONSE);
     }
 }
 
@@ -183,9 +189,9 @@ async function forgotPassword(req, res) {
 async function resetPassword(req, res) {
     try {
         const { token } = req.params;
-        const { password } = req.body;
+        const { password } = req.body || {};
 
-        if (!token || !password) {
+        if (!token || typeof token !== "string" || typeof password !== "string" || !password) {
             return res.status(400).json({ message: "Token and new password are required." });
         }
 
