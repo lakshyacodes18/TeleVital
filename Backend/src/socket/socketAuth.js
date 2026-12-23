@@ -27,7 +27,7 @@ async function socketAuth(socket, next) {
 
         const user = await userModel.findById(decoded.id);
 
-        if (!user) {
+        if (!user || user.isActive === false) {
             return next(new Error("Unauthorized"));
         }
 

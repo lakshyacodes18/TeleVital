@@ -6,42 +6,11 @@ const { sendEmail } = require('../services/email.service')
 
 
 
-// Switched off from auth.routes.js, pending admin tools (accounts now join via invite links)
-async function userRegister(req, res) {
-    const { name, email, password, role, phone, hospital } = req.body;
-
-        const userAlreadyExists = await userModel.findOne({
-            email: email,
-        })
-        if(userAlreadyExists){
-            return res.status(400).json({
-                message: "User already exists"
-            })
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10)
-
-        const createUser = await userModel.create({
-            name,
-            email,
-            password: hashedPassword,
-            role,
-            phone,
-            hospital
-        })
-        
-        return res.status(201).json({
-            message: "User created successfully",
-            user: {
-                id: createUser._id,
-                name: createUser.name,
-                email: createUser.email,
-                role: createUser.role,
-                hospital: createUser.hospital,
-                phone: createUser.phone
-            }
-        })
-}
+const COOKIE_OPTIONS = {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+};
 
 async function loginUser(req,res){
     try {
@@ -78,6 +47,12 @@ async function loginUser(req,res){
             })
         }
 
+        if (user.isActive === false) {
+            return res.status(403).json({
+                message: "This account is not active. Please contact your hospital administrator."
+            })
+        }
+
         // If the client specified a role, verify it matches the account
         if (role && user.role !== role) {
             return res.status(403).json({
@@ -96,9 +71,7 @@ async function loginUser(req,res){
         { expiresIn: tokenExpiry })
 
         res.cookie("token", token, {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
+            ...COOKIE_OPTIONS,
             ...(cookieMaxAge ? { maxAge: cookieMaxAge } : {}),   // no maxAge = session cookie
         })
         
@@ -121,7 +94,7 @@ async function loginUser(req,res){
 }
 
 async function logoutUser(req,res){
-    res.clearCookie("token")
+    res.clearCookie("token", COOKIE_OPTIONS)
     res.status(200).json({
         message: "User logged out successfully"
     })
@@ -254,7 +227,6 @@ async function resetPassword(req, res) {
 
 
 module.exports = {
-    userRegister,
     loginUser,
     logoutUser,
     getProfile,
