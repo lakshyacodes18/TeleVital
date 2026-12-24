@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const notificationService = require("../services/notification.service");
 
 
@@ -17,15 +18,22 @@ async function getNotificationsController(req, res) {
         });
     }
     catch (err) {
+        console.error("getNotificationsController error:", err.message);
         return res.status(500).json({
             success: false,
-            message: err.message
+            message: "Something went wrong. Please try again."
         });
     }
 }
 
 async function markAsReadController(req, res){
     try {
+        if (!mongoose.isValidObjectId(req.params.notificationId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid notification id"
+            });
+        }
 
         const notification =
             await notificationService.markAsRead(
@@ -48,9 +56,10 @@ async function markAsReadController(req, res){
         });
     }
     catch (err) {
+        console.error("markAsReadController error:", err.message);
         return res.status(500).json({
             success: false,
-            message: err.message
+            message: "Something went wrong. Please try again."
         });
     }
 }

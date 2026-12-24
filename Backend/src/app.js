@@ -45,9 +45,10 @@ app.use('/api/auth', authRoutes);
 app.use('/api/invites', inviteRoutes);
 app.use('/api/patient', patientRoutes);
 app.use('/api/consultation', consultationRoutes)
-app.use('/api/dashboard', dashboardRoutes)
-app.use('/api/audit',auditRoutes)
-app.use("/api/analytics", analyticsRouter);
+// Unmounted until their pages exist (Admin section). Re-enable only after scoping to the caller's hospital and a role check.
+// app.use('/api/dashboard', dashboardRoutes)
+// app.use('/api/audit',auditRoutes)
+// app.use("/api/analytics", analyticsRouter);
 app.use("/api/search",searchRouter)
 app.use("/api/notifications",notificationRoutes);
 

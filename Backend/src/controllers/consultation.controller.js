@@ -252,6 +252,12 @@ async function acceptConsultation(req, res) {
 
         const { id } = req.params;
 
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid referral id"
+            });
+        }
+
         const now = new Date();
 
         const consultation = await consultationModel.findOneAndUpdate(
@@ -415,6 +421,13 @@ async function completeConsultation(req, res) {
     try {
 
         const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid referral id"
+            });
+        }
+
         const validation = validateReferralComplete(req.body);
         if (validation.error) {
             return res.status(400).json({

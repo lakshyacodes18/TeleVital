@@ -128,8 +128,14 @@ async function acceptInvite(req, res) {
             );
 
             if (createErr && createErr.code === 11000) {
+                if (createErr.keyPattern && createErr.keyPattern.email) {
+                    return res.status(409).json({
+                        message: 'An account with this email already exists.',
+                    });
+                }
+
                 return res.status(409).json({
-                    message: 'An account with this email already exists.',
+                    message: 'An account with these details already exists.',
                 });
             }
 

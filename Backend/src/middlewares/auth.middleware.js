@@ -11,7 +11,9 @@ async function protect(req,res,next){
     }
     try{
         const decoded = jwt.verify(token,process.env.JWT_SECRET)
-        const user = await userModel.findById(decoded.id).select("-password")
+        const user = await userModel
+            .findById(decoded.id)
+            .select("-password -resetPasswordToken -resetPasswordExpire")
         if(!user || user.isActive === false){
             return res.status(401).json({
                 message: "Unauthorized access"

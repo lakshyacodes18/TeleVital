@@ -25,7 +25,9 @@ async function socketAuth(socket, next) {
 
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-        const user = await userModel.findById(decoded.id);
+        const user = await userModel
+            .findById(decoded.id)
+            .select("-password -resetPasswordToken -resetPasswordExpire");
 
         if (!user || user.isActive === false) {
             return next(new Error("Unauthorized"));

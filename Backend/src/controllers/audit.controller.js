@@ -10,11 +10,11 @@ async function getAuditLogs(req, res) {
         const safePage = Math.max(page, 1);
         const safeLimit = Math.min(Math.max(limit, 1), 100);
 
-        const skip = (page - 1) * limit;
+        const skip = (safePage - 1) * safeLimit;
 
         const totalLogs = await auditModel.countDocuments();
 
-        const totalPages = Math.ceil(totalLogs / limit);
+        const totalPages = Math.ceil(totalLogs / safeLimit);
 
         const auditLogs = await auditModel.find()
             .populate("user", "name role")
@@ -22,11 +22,11 @@ async function getAuditLogs(req, res) {
             .populate("consultation")
             .sort({ createdAt: -1 })
             .skip(skip)
-            .limit(limit);
+            .limit(safeLimit);
 
         return res.status(200).json({
             message: "Audit logs fetched successfully",
-            currentPage: page,
+            currentPage: safePage,
             totalPages,
             totalLogs,
             count: auditLogs.length,
@@ -34,9 +34,9 @@ async function getAuditLogs(req, res) {
         });
 
     } catch (error) {
-
+        console.error("getAuditLogs error:", error.message);
         return res.status(500).json({
-            message: error.message
+            message: "Something went wrong. Please try again."
         });
 
     }
