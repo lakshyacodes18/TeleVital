@@ -7,7 +7,9 @@ import {
 } from '../components/app/AdviceForm.tsx'
 import { UrgencyBadge } from '../components/app/UrgencyBadge.tsx'
 import { getCaseStatusLabel } from '../data/caseStatus.ts'
+import { getFollowUpOutcomeLabel } from '../data/followUpOptions.ts'
 import { RED_FLAG_OPTIONS, VITAL_FIELDS } from '../data/referralOptions.ts'
+import { formatDueDate } from '../lib/dates.ts'
 import {
   acceptCase,
   getSpecialistCase,
@@ -157,6 +159,7 @@ export default function SpecialistCasePage() {
           diagnosis: advice.diagnosis,
           prescription: advice.prescription,
           doctorNotes: advice.doctorNotes,
+          followUp: advice.followUp,
           completedAt: advice.completedAt,
         },
       }
@@ -617,6 +620,76 @@ export default function SpecialistCasePage() {
               </p>
             </div>
           </div>
+        </section>
+      )}
+
+      {/* Read-only Follow-up card on the specialist's own completed case */}
+      {caseData.status === 'Completed' && caseData.followUp?.requested && (
+        <section
+          aria-labelledby="specialist-followup-heading"
+          className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="specialist-followup-heading"
+              className="text-base font-semibold text-ink"
+            >
+              Follow-up
+            </h2>
+            <span className="rounded-full border border-line bg-sand px-3 py-0.5 text-xs font-semibold text-ink">
+              {caseData.followUp.status || 'Open'}
+            </span>
+          </div>
+
+          <dl className="mt-4 space-y-3 text-sm">
+            <div>
+              <dt className="text-xs font-medium text-muted">Check back by</dt>
+              <dd className="mt-0.5 text-ink">
+                {formatDueDate(caseData.followUp.dueDate)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-muted">Instruction</dt>
+              <dd className="mt-0.5 whitespace-pre-wrap text-ink">
+                {caseData.followUp.instruction || 'No instruction given'}
+              </dd>
+            </div>
+            {caseData.followUp.status === 'Done' &&
+              caseData.followUp.outcome && (
+                <div className="space-y-3 border-t border-line/70 pt-3">
+                  <div>
+                    <dt className="text-xs font-medium text-muted">Outcome</dt>
+                    <dd className="mt-0.5 font-semibold text-ink">
+                      {getFollowUpOutcomeLabel(
+                        caseData.followUp.outcome.result
+                      )}
+                    </dd>
+                  </div>
+                  {caseData.followUp.outcome.note && (
+                    <div>
+                      <dt className="text-xs font-medium text-muted">Note</dt>
+                      <dd className="mt-0.5 whitespace-pre-wrap text-ink">
+                        {caseData.followUp.outcome.note}
+                      </dd>
+                    </div>
+                  )}
+                  {formatIndianDateTime(
+                    caseData.followUp.outcome.recordedAt ?? undefined
+                  ) && (
+                    <div>
+                      <dt className="text-xs font-medium text-muted">
+                        Recorded
+                      </dt>
+                      <dd className="mt-0.5 text-ink">
+                        {formatIndianDateTime(
+                          caseData.followUp.outcome.recordedAt ?? undefined
+                        )}
+                      </dd>
+                    </div>
+                  )}
+                </div>
+              )}
+          </dl>
         </section>
       )}
     </div>

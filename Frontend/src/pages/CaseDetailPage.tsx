@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.tsx'
 import { UrgencyBadge } from '../components/app/UrgencyBadge.tsx'
 import { getCaseStatusLabel } from '../data/caseStatus.ts'
+import { getFollowUpOutcomeLabel } from '../data/followUpOptions.ts'
 import { RED_FLAG_OPTIONS, VITAL_FIELDS } from '../data/referralOptions.ts'
+import { formatDueDate } from '../lib/dates.ts'
 import {
   cancelReferral,
   getReferral,
@@ -510,6 +512,85 @@ export default function CaseDetailPage() {
             <p className="mt-3 text-sm text-muted">No advice yet</p>
           )}
         </section>
+
+        {/* Follow-up card shown when specialist requested a check-back */}
+        {referral.followUp?.requested && (
+          <section
+            aria-labelledby="case-followup-heading"
+            className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6 md:col-span-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="case-followup-heading"
+                className="font-sans text-base font-semibold text-ink"
+              >
+                Follow-up
+              </h2>
+              <span className="rounded-full border border-line bg-sand px-3 py-0.5 text-xs font-semibold text-ink">
+                {referral.followUp.status || 'Open'}
+              </span>
+            </div>
+
+            <dl className="mt-3 space-y-3 text-sm">
+              <div>
+                <dt className="text-muted">Check back by</dt>
+                <dd className="mt-0.5 font-medium text-ink">
+                  {formatDueDate(referral.followUp.dueDate)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Instruction</dt>
+                <dd className="mt-0.5 whitespace-pre-wrap text-ink">
+                  {referral.followUp.instruction || 'No instruction given'}
+                </dd>
+              </div>
+              {referral.followUp.status === 'Done' &&
+                referral.followUp.outcome && (
+                  <div className="border-t border-line/70 pt-3 space-y-2">
+                    <div>
+                      <dt className="text-muted">Outcome</dt>
+                      <dd className="mt-0.5 font-semibold text-ink">
+                        {getFollowUpOutcomeLabel(
+                          referral.followUp.outcome.result
+                        )}
+                      </dd>
+                    </div>
+                    {referral.followUp.outcome.note && (
+                      <div>
+                        <dt className="text-muted">Note</dt>
+                        <dd className="mt-0.5 whitespace-pre-wrap text-ink">
+                          {referral.followUp.outcome.note}
+                        </dd>
+                      </div>
+                    )}
+                    {formatIndianDateTime(
+                      referral.followUp.outcome.recordedAt ?? undefined
+                    ) && (
+                      <div>
+                        <dt className="text-muted">Recorded</dt>
+                        <dd className="mt-0.5 text-ink">
+                          {formatIndianDateTime(
+                            referral.followUp.outcome.recordedAt ?? undefined
+                          )}
+                        </dd>
+                      </div>
+                    )}
+                  </div>
+                )}
+            </dl>
+
+            {referral.followUp.status === 'Open' && (
+              <div className="mt-4">
+                <Link
+                  to="/follow-ups"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  Go to follow-ups
+                </Link>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </div>
   )

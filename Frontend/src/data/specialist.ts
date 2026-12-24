@@ -2,14 +2,21 @@ import type { CaseStatus } from './caseStatus.ts'
 import type { ReferralPriority } from './referralOptions.ts'
 import type {
   ReferralDoctorInfo,
+  ReferralFollowUp,
   ReferralPatientSummary,
   ReferralVitals,
 } from './referrals.ts'
+
+export type SpecialistFollowUpInput = {
+  dueDate: string
+  instruction: string
+}
 
 export type SpecialistAdviceInput = {
   diagnosis: string
   prescription: string
   doctorNotes: string
+  followUp?: SpecialistFollowUpInput
 }
 
 export type SpecialistQueueItem = {
@@ -50,6 +57,7 @@ export type SpecialistCaseDetail = {
   diagnosis?: string | null
   prescription?: string | null
   doctorNotes?: string | null
+  followUp?: ReferralFollowUp
   createdAt?: string
   assignedAt?: string
   startedAt?: string
@@ -87,6 +95,7 @@ export type CompleteCaseResult =
       diagnosis: string
       prescription: string
       doctorNotes: string
+      followUp?: ReferralFollowUp
       completedAt: string
     }
   | {
@@ -227,6 +236,10 @@ function normalizeCaseDetail(
     prescription:
       typeof raw.prescription === 'string' ? raw.prescription : null,
     doctorNotes: typeof raw.doctorNotes === 'string' ? raw.doctorNotes : null,
+    followUp:
+      typeof raw.followUp === 'object' && raw.followUp !== null
+        ? (raw.followUp as ReferralFollowUp)
+        : undefined,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : undefined,
     assignedAt: typeof raw.assignedAt === 'string' ? raw.assignedAt : undefined,
     startedAt: typeof raw.startedAt === 'string' ? raw.startedAt : undefined,
@@ -399,6 +412,7 @@ export async function completeCase(
           diagnosis: advice.diagnosis,
           prescription: advice.prescription,
           doctorNotes: advice.doctorNotes,
+          ...(advice.followUp ? { followUp: advice.followUp } : {}),
         }),
       }
     )
@@ -446,6 +460,19 @@ export async function completeCase(
         typeof rawConsultation.doctorNotes === 'string'
           ? rawConsultation.doctorNotes
           : advice.doctorNotes.trim(),
+      followUp:
+        typeof rawConsultation.followUp === 'object' &&
+        rawConsultation.followUp !== null
+          ? (rawConsultation.followUp as ReferralFollowUp)
+          : advice.followUp
+            ? {
+                requested: true,
+                dueDate: advice.followUp.dueDate,
+                instruction: advice.followUp.instruction,
+                status: 'Open',
+                outcome: null,
+              }
+            : undefined,
       completedAt:
         typeof rawConsultation.completedAt === 'string'
           ? rawConsultation.completedAt

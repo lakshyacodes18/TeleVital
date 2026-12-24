@@ -1,5 +1,54 @@
 import type { CaseStatus } from './caseStatus.ts'
+import type { FollowUpResult } from './followUpOptions.ts'
 import type { ReferralPriority, VitalKey } from './referralOptions.ts'
+
+export type FollowUpOutcome = {
+  result: FollowUpResult
+  note: string
+  recordedAt: string | null
+  recordedBy?: string | null
+}
+
+export type ReferralFollowUp = {
+  requested: boolean
+  dueDate?: string | null
+  instruction?: string
+  status?: 'Open' | 'Done' | null
+  outcome?: FollowUpOutcome | null
+}
+
+export type FollowUpItem = {
+  id: string
+  patient: {
+    id: string
+    name: string
+    age?: number
+    gender?: string
+    phone?: string
+  } | null
+  priority: ReferralPriority
+  followUp: {
+    dueDate: string | null
+    instruction: string
+    status: 'Open' | 'Done'
+    outcome: FollowUpOutcome | null
+  }
+  completedAt: string
+  doctor: { name: string } | null
+}
+
+export type ListFollowUpsResult =
+  | { ok: true; followUps: FollowUpItem[] }
+  | { ok: false; message: string; unauthorized?: boolean }
+
+export type RecordFollowUpResult =
+  | { ok: true; message: string }
+  | {
+      ok: false
+      message: string
+      unauthorized?: boolean
+      notFound?: boolean
+    }
 
 export type ReferralVitals = Partial<Record<VitalKey, number>>
 
@@ -54,6 +103,7 @@ export type ReferralRecord = {
   diagnosis?: string | null
   prescription?: string | null
   doctorNotes?: string | null
+  followUp?: ReferralFollowUp
   createdAt: string
   assignedAt?: string
   startedAt?: string
@@ -297,6 +347,90 @@ export async function cancelReferral(
       typeof parsed.data.message === 'string' && parsed.data.message
         ? parsed.data.message
         : 'Referral cancelled.'
+
+    return { ok: true, message }
+  } catch {
+    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+}
+
+// Fetches hospital follow-ups ordered Open (dueDate asc) then Done (newest first) by the backend
+export async function listFollowUps(): Promise<ListFollowUpsResult> {
+  try {
+    const response = await fetch('/api/consultation/follow-ups', {
+      method: 'GET',
+      credentials: 'include',
+    })
+
+    if (response.status === 401) {
+      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+    }
+
+    const parsed = await parseJsonResponse(response)
+    if (!parsed.ok) {
+      return parsed
+    }
+
+    if (!response.ok) {
+      return { ok: false, message: mapServerErrorMessage(parsed.data.message) }
+    }
+
+    const followUps = Array.isArray(parsed.data.followUps)
+      ? (parsed.data.followUps as FollowUpItem[])
+      : []
+
+    return { ok: true, followUps }
+  } catch {
+    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+}
+
+// Records a health worker's follow-up check outcome; 404 means already recorded
+export async function recordFollowUp(
+  id: string,
+  input: { result: FollowUpResult; note: string }
+): Promise<RecordFollowUpResult> {
+  try {
+    const response = await fetch(
+      `/api/consultation/${encodeURIComponent(id)}/follow-up`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          result: input.result,
+          note: input.note,
+        }),
+      }
+    )
+
+    if (response.status === 401) {
+      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+    }
+
+    if (response.status === 404) {
+      return {
+        ok: false,
+        notFound: true,
+        message: 'This follow-up has already been recorded.',
+      }
+    }
+
+    const parsed = await parseJsonResponse(response)
+    if (!parsed.ok) {
+      return parsed
+    }
+
+    if (!response.ok) {
+      return { ok: false, message: mapServerErrorMessage(parsed.data.message) }
+    }
+
+    const message =
+      typeof parsed.data.message === 'string' && parsed.data.message
+        ? parsed.data.message
+        : 'Follow-up recorded.'
 
     return { ok: true, message }
   } catch {

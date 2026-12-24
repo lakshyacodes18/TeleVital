@@ -14,6 +14,7 @@ import PatientProfilePage from './pages/PatientProfilePage.tsx'
 import NewReferralPage from './pages/NewReferralPage.tsx'
 import CasesPage from './pages/CasesPage.tsx'
 import CaseDetailPage from './pages/CaseDetailPage.tsx'
+import FollowUpsPage from './pages/FollowUpsPage.tsx'
 import AlertsPage from './pages/AlertsPage.tsx'
 import QueuePage from './pages/QueuePage.tsx'
 import SpecialistCasePage from './pages/SpecialistCasePage.tsx'
@@ -118,6 +119,16 @@ function App() {
               <ProtectedRoute>
                 <HealthWorkerRoute>
                   <CaseDetailPage />
+                </HealthWorkerRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/follow-ups"
+            element={
+              <ProtectedRoute>
+                <HealthWorkerRoute>
+                  <FollowUpsPage />
                 </HealthWorkerRoute>
               </ProtectedRoute>
             }

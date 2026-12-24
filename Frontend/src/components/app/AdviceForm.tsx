@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext.tsx'
+import type { ReferralFollowUp } from '../../data/referrals.ts'
 import {
   completeCase,
   type SpecialistAdviceInput,
 } from '../../data/specialist.ts'
+import {
+  addDaysLocal,
+  formatDueDate,
+  isValidYmd,
+  todayLocal,
+} from '../../lib/dates.ts'
 
 function AlertIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
@@ -28,12 +35,15 @@ type AdviceFieldErrors = {
   diagnosis?: string
   prescription?: string
   doctorNotes?: string
+  followUpDueDate?: string
+  followUpInstruction?: string
 }
 
 export type CompletedAdvicePayload = {
   diagnosis: string
   prescription: string
   doctorNotes: string
+  followUp?: ReferralFollowUp
   completedAt: string
 }
 
@@ -63,6 +73,27 @@ function validateAdviceFields(input: SpecialistAdviceInput): AdviceFieldErrors {
     errors.doctorNotes = 'Notes for the health worker must be 2000 characters or fewer.'
   }
 
+  if (input.followUp) {
+    const dueDate = input.followUp.dueDate.trim()
+    const minDate = todayLocal()
+    const maxDate = addDaysLocal(90)
+
+    if (!dueDate) {
+      errors.followUpDueDate = 'Choose a check-back date.'
+    } else if (!isValidYmd(dueDate)) {
+      errors.followUpDueDate = 'Enter a valid calendar date.'
+    } else if (dueDate < minDate) {
+      errors.followUpDueDate = 'Check-back date cannot be before today.'
+    } else if (dueDate > maxDate) {
+      errors.followUpDueDate = 'Check-back date cannot be more than 90 days ahead.'
+    }
+
+    if (input.followUp.instruction.trim().length > 500) {
+      errors.followUpInstruction =
+        'Follow-up instruction must be 500 characters or fewer.'
+    }
+  }
+
   return errors
 }
 
@@ -72,11 +103,17 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
   const [diagnosis, setDiagnosis] = useState('')
   const [prescription, setPrescription] = useState('')
   const [doctorNotes, setDoctorNotes] = useState('')
+  const [askFollowUp, setAskFollowUp] = useState(false)
+  const [followUpDueDate, setFollowUpDueDate] = useState('')
+  const [followUpInstruction, setFollowUpInstruction] = useState('')
 
   const [errors, setErrors] = useState<AdviceFieldErrors>({})
   const [serverError, setServerError] = useState('')
   const [showConfirm, setShowConfirm] = useState(false)
   const [isSending, setIsSending] = useState(false)
+
+  const minFollowUpDate = todayLocal()
+  const maxFollowUpDate = addDaysLocal(90)
 
   const confirmRegionRef = useRef<HTMLDivElement>(null)
 
@@ -95,6 +132,14 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
       diagnosis,
       prescription,
       doctorNotes,
+      ...(askFollowUp
+        ? {
+            followUp: {
+              dueDate: followUpDueDate,
+              instruction: followUpInstruction,
+            },
+          }
+        : {}),
     })
 
     if (Object.keys(nextErrors).length > 0) {
@@ -114,6 +159,14 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
       diagnosis: diagnosis.trim(),
       prescription: prescription.trim(),
       doctorNotes: doctorNotes.trim(),
+      ...(askFollowUp
+        ? {
+            followUp: {
+              dueDate: followUpDueDate.trim(),
+              instruction: followUpInstruction.trim(),
+            },
+          }
+        : {}),
     })
 
     if (!result.ok) {
@@ -131,6 +184,7 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
       diagnosis: result.diagnosis,
       prescription: result.prescription,
       doctorNotes: result.doctorNotes,
+      followUp: result.followUp,
       completedAt: result.completedAt,
     })
   }
@@ -283,6 +337,126 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
           )}
         </div>
 
+        {/* Optional follow-up request sent only when checked */}
+        <div className="space-y-4 rounded-2xl border border-line bg-cream/50 p-4 sm:p-5">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm font-medium text-ink">
+            <input
+              type="checkbox"
+              checked={askFollowUp}
+              onChange={(event) => {
+                const checked = event.target.checked
+                setAskFollowUp(checked)
+                if (!checked) {
+                  setErrors((prev) => ({
+                    ...prev,
+                    followUpDueDate: undefined,
+                    followUpInstruction: undefined,
+                  }))
+                }
+              }}
+              disabled={isSending}
+              className="h-4 w-4 rounded border-line accent-primary"
+            />
+            <span>Ask the health worker to check back</span>
+          </label>
+
+          {askFollowUp && (
+            <div className="space-y-4 border-t border-line/70 pt-4">
+              <div>
+                <label
+                  htmlFor="advice-followup-date"
+                  className="block text-sm font-medium text-ink"
+                >
+                  Check back by{' '}
+                  <span className="text-primary-dark">(required)</span>
+                </label>
+                <input
+                  id="advice-followup-date"
+                  type="date"
+                  min={minFollowUpDate}
+                  max={maxFollowUpDate}
+                  value={followUpDueDate}
+                  onChange={(event) => {
+                    setFollowUpDueDate(event.target.value)
+                    if (errors.followUpDueDate) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        followUpDueDate: undefined,
+                      }))
+                    }
+                  }}
+                  aria-invalid={Boolean(errors.followUpDueDate)}
+                  aria-describedby={
+                    errors.followUpDueDate
+                      ? 'advice-followup-date-error'
+                      : undefined
+                  }
+                  disabled={isSending}
+                  className="mt-1.5 w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-sm text-ink focus:border-primary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 sm:max-w-xs"
+                />
+                {errors.followUpDueDate && (
+                  <p
+                    id="advice-followup-date-error"
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1.5 text-sm text-ink"
+                  >
+                    <AlertIcon className="h-4 w-4 text-primary-dark" />
+                    <span>{errors.followUpDueDate}</span>
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="advice-followup-instruction"
+                  className="block text-sm font-medium text-ink"
+                >
+                  What should they check?{' '}
+                  <span className="text-muted">(optional)</span>
+                </label>
+                <textarea
+                  id="advice-followup-instruction"
+                  rows={3}
+                  value={followUpInstruction}
+                  onChange={(event) => {
+                    setFollowUpInstruction(event.target.value)
+                    if (errors.followUpInstruction) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        followUpInstruction: undefined,
+                      }))
+                    }
+                  }}
+                  aria-invalid={Boolean(errors.followUpInstruction)}
+                  aria-describedby={
+                    errors.followUpInstruction
+                      ? 'advice-followup-instruction-count advice-followup-instruction-error'
+                      : 'advice-followup-instruction-count'
+                  }
+                  disabled={isSending}
+                  placeholder="For example: repeat temperature and check if breathing has settled"
+                  className="mt-1.5 w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                />
+                <div className="mt-1.5 text-xs text-muted">
+                  <span id="advice-followup-instruction-count">
+                    {followUpInstruction.length} / 500 characters
+                  </span>
+                </div>
+                {errors.followUpInstruction && (
+                  <p
+                    id="advice-followup-instruction-error"
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1.5 text-sm text-ink"
+                  >
+                    <AlertIcon className="h-4 w-4 text-primary-dark" />
+                    <span>{errors.followUpInstruction}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         {serverError && (
           <div
             role="alert"
@@ -312,8 +486,9 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
             className="space-y-4 rounded-2xl border border-apricot bg-sand/70 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5"
           >
             <p className="text-sm font-medium text-ink">
-              Send this advice? The case will be closed and the health worker
-              will be notified. It cannot be edited afterwards.
+              {askFollowUp && followUpDueDate
+                ? `Send this advice with a follow-up check by ${formatDueDate(followUpDueDate)}? The case will be closed and the health worker will be notified. It cannot be edited afterwards.`
+                : 'Send this advice? The case will be closed and the health worker will be notified. It cannot be edited afterwards.'}
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
               <button
