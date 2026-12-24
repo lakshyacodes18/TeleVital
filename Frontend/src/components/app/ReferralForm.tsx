@@ -294,7 +294,7 @@ export function ReferralForm({
   }
 
   const handleSendReferral = async () => {
-    if (!selectedPatient || !priority) return
+    if (!selectedPatient || !priority || isSending) return
 
     setServerError('')
     setIsSending(true)

@@ -34,33 +34,33 @@ export function Footer() {
             </h3>
             <ul className="mt-5 space-y-3.5 text-[15px]">
               <li>
-                <span className="flex items-center justify-between text-white/60">
+                <span className="flex items-center justify-between gap-2 text-white/90">
                   <span>Emergency referral</span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/70">Soon</span>
+                  <span className="shrink-0 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-primary-dark">Soon</span>
                 </span>
               </li>
               <li>
-                <span className="flex items-center justify-between text-white/60">
+                <span className="flex items-center justify-between gap-2 text-white/90">
                   <span>Specialist advice</span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/70">Soon</span>
+                  <span className="shrink-0 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-primary-dark">Soon</span>
                 </span>
               </li>
               <li>
-                <span className="flex items-center justify-between text-white/60">
+                <span className="flex items-center justify-between gap-2 text-white/90">
                   <span>Prescriptions</span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/70">Soon</span>
+                  <span className="shrink-0 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-primary-dark">Soon</span>
                 </span>
               </li>
               <li>
-                <span className="flex items-center justify-between text-white/60">
+                <span className="flex items-center justify-between gap-2 text-white/90">
                   <span>Transfers and ambulance</span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/70">Soon</span>
+                  <span className="shrink-0 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-primary-dark">Soon</span>
                 </span>
               </li>
               <li>
-                <span className="flex items-center justify-between text-white/60">
+                <span className="flex items-center justify-between gap-2 text-white/90">
                   <span>Follow-up care</span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/70">Soon</span>
+                  <span className="shrink-0 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-primary-dark">Soon</span>
                 </span>
               </li>
             </ul>

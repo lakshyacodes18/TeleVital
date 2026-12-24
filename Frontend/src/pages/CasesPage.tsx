@@ -9,6 +9,7 @@ import {
 } from '../data/caseStatus.ts'
 import type { ReferralPriority } from '../data/referralOptions.ts'
 import { listMyReferrals, type ReferralRecord } from '../data/referrals.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 const URGENCY_ORDER: Record<ReferralPriority, number> = {
   Critical: 0,
@@ -108,6 +109,7 @@ type FetchState = {
 }
 
 export default function CasesPage() {
+  usePageTitle('Cases · TeleVital')
   const { user, signOut } = useAuth()
 
   const [selectedFilter, setSelectedFilter] =

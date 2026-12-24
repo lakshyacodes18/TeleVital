@@ -9,6 +9,7 @@ import {
 } from '../data/followUpOptions.ts'
 import { listFollowUps, type FollowUpItem } from '../data/referrals.ts'
 import { formatDueDate, isOverdue } from '../lib/dates.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 type FollowUpFilter = 'Open' | 'Done'
 
@@ -55,6 +56,7 @@ type FetchState = {
 }
 
 export default function FollowUpsPage() {
+  usePageTitle('Follow-ups · TeleVital')
   const { user, signOut } = useAuth()
 
   const [activeFilter, setActiveFilter] = useState<FollowUpFilter>('Open')

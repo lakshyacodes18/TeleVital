@@ -2,8 +2,11 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.tsx'
 import { Logo } from '../components/Logo.tsx'
 import { LoginForm } from '../components/LoginForm.tsx'
+import { OfflineBanner } from '../components/app/OfflineBanner.tsx'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 export default function LoginPage() {
+  usePageTitle('Log in · TeleVital')
   const { status } = useAuth()
 
   // Redirect users who already hold a valid session straight to their workspace
@@ -19,6 +22,8 @@ export default function LoginPage() {
           <Logo />
         </div>
       </header>
+
+      <OfflineBanner />
 
       {/* Centred login card */}
       <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6">

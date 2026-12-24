@@ -1,4 +1,5 @@
 import type { AuthUser } from '../data/auth.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 const WORKSPACE_TILES = [
   {
@@ -20,6 +21,7 @@ const WORKSPACE_TILES = [
 ] as const
 
 export function HealthWorkerHome({ user }: { user: AuthUser }) {
+  usePageTitle('Home · TeleVital')
   return (
     <div className="space-y-6">
       {/* Greeting and verified hospital from the user's account */}

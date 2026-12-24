@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -14,13 +15,16 @@ import {
 } from '../data/auth.ts'
 
 export type AuthStatus = 'checking' | 'signedOut' | 'signedIn' | 'error'
+export type SignOutReason = 'manual' | 'expired'
 
 type AuthContextValue = {
   user: AuthUser | null
   status: AuthStatus
   errorMessage: string
+  sessionExpired: boolean
+  clearSessionExpired: () => void
   signIn: (user: AuthUser) => void
-  signOut: () => Promise<LogoutResult>
+  signOut: (reason?: SignOutReason) => Promise<LogoutResult>
   retryCheck: () => void
 }
 
@@ -30,6 +34,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [status, setStatus] = useState<AuthStatus>('checking')
   const [errorMessage, setErrorMessage] = useState('')
+  // One-time flag remembered only in React state when a 401 expires an active session
+  const [sessionExpired, setSessionExpired] = useState(false)
+
+  const statusRef = useRef<AuthStatus>('checking')
+  useEffect(() => {
+    statusRef.current = status
+  }, [status])
 
   // Runs once on page load to restore the user's session from the httpOnly cookie
   useEffect(() => {
@@ -65,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const retryCheck = useCallback(() => {
     setStatus('checking')
     setErrorMessage('')
+    setSessionExpired(false)
 
     getCurrentUser().then((result) => {
       if (result.status === 'signedIn') {
@@ -85,25 +97,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const clearSessionExpired = useCallback(() => {
+    setSessionExpired(false)
+  }, [])
+
   const signIn = useCallback((nextUser: AuthUser) => {
     setUser(nextUser)
     setStatus('signedIn')
     setErrorMessage('')
+    setSessionExpired(false)
   }, [])
 
-  const signOut = useCallback(async (): Promise<LogoutResult> => {
-    const result = await logoutUser()
-    if (result.ok) {
-      setUser(null)
-      setStatus('signedOut')
-      setErrorMessage('')
-    }
-    return result
-  }, [])
+  const signOut = useCallback(
+    async (reason: SignOutReason = 'expired'): Promise<LogoutResult> => {
+      if (reason === 'expired') {
+        const wasSignedIn = statusRef.current === 'signedIn'
+        setUser(null)
+        setStatus('signedOut')
+        setErrorMessage('')
+        if (wasSignedIn) {
+          setSessionExpired(true)
+        }
+        return logoutUser()
+      }
+
+      const result = await logoutUser()
+      if (result.ok) {
+        setUser(null)
+        setStatus('signedOut')
+        setErrorMessage('')
+        setSessionExpired(false)
+      }
+      return result
+    },
+    []
+  )
 
   return (
     <AuthContext.Provider
-      value={{ user, status, errorMessage, signIn, signOut, retryCheck }}
+      value={{
+        user,
+        status,
+        errorMessage,
+        sessionExpired,
+        clearSessionExpired,
+        signIn,
+        signOut,
+        retryCheck,
+      }}
     >
       {children}
     </AuthContext.Provider>

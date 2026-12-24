@@ -8,6 +8,7 @@ import {
 } from '../../data/appNavigation.ts'
 import { Logo } from '../Logo.tsx'
 import { AlertBell } from './AlertBell.tsx'
+import { OfflineBanner } from './OfflineBanner.tsx'
 
 function NavItemIcon({
   icon,
@@ -151,9 +152,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const homePath = user?.role === 'doctor' ? '/queue' : '/home'
 
   const handleLogout = async () => {
+    if (isLoggingOut) return
     setLogoutError('')
     setIsLoggingOut(true)
-    const result = await signOut()
+    const result = await signOut('manual')
     setIsLoggingOut(false)
 
     if (!result.ok) {
@@ -243,6 +245,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </ul>
         </nav>
       </header>
+
+      <OfflineBanner />
 
       {/* Main page content; extra bottom padding prevents the fixed mobile bar from hiding content */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 md:pt-8 md:pb-12 lg:px-8">

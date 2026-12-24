@@ -5,11 +5,13 @@ import { TopBar } from '../components/TopBar.tsx'
 import { Footer } from '../components/Footer.tsx'
 import { FaqItem } from '../components/FaqItem.tsx'
 import { HowItWorksSection } from '../components/HowItWorksSection.tsx'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 // Put a photo in Frontend/public/images/hero.jpg and set HERO_IMAGE = "/images/hero.jpg"
 const HERO_IMAGE = '/images/hero.jpg'
 
 export default function WelcomePage() {
+  usePageTitle('TeleVital · Specialist care for every health centre')
   const location = useLocation()
 
   // Scroll to corresponding page section when routing to paths without a hash (e.g. /how -> #how)
@@ -73,6 +75,8 @@ export default function WelcomePage() {
       description:
         'Guided prompts and local language inputs for simple case entry.',
       image: '/images/anm.jpg',
+      // Slight top-left anchored zoom keeps the corner watermark mark outside the visible frame
+      cropCornerMark: true,
       fallbackGradient: 'from-[#3D2E24] via-[#2A1F18] to-[#120E0B]',
       alt: 'Nurse and ANM examining patient notes in health clinic',
     },
@@ -81,6 +85,7 @@ export default function WelcomePage() {
       description:
         'Timely specialist second opinions for confident treatment and transfers.',
       image: '/images/medical-officer.jpg',
+      cropCornerMark: true,
       fallbackGradient: 'from-[#2C3844] via-[#1E2730] to-[#0E1318]',
       alt: 'Medical officer reviewing referral recommendations',
     },
@@ -89,6 +94,7 @@ export default function WelcomePage() {
       description:
         'Review triage-sorted vitals quickly and guide frontline clinic teams.',
       image: '/images/specialist.jpg',
+      cropCornerMark: false,
       fallbackGradient: 'from-[#342D38] via-[#231E26] to-[#110E13]',
       alt: 'City hospital specialist triaging digital health records',
     },
@@ -97,6 +103,7 @@ export default function WelcomePage() {
       description:
         'Track referral activity and clinical follow-up across centres with clear case summaries.',
       image: '/images/district-officer.jpg',
+      cropCornerMark: false,
       fallbackGradient: 'from-[#3A332B] via-[#26211B] to-[#13100D]',
       alt: 'District health officer monitoring referral health metrics',
     },
@@ -205,66 +212,73 @@ export default function WelcomePage() {
       <TopBar />
 
       <main>
-        {/* 1. Hero Section: Two full halves that fill the screen below the 80px top bar */}
-        <section className="grid lg:grid-cols-2 lg:min-h-[calc(100vh-5rem)]">
-          {/* Left half: Full-bleed sand text panel aligned with the logo margin and comfortable above-the-fold spacing */}
-          <div className="flex flex-col justify-center bg-sand px-5 py-8 sm:py-10 lg:py-12 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-10 xl:pr-14">
-            {/* Editorial headline: balanced sizing so buttons remain clearly above the fold at 1080p */}
-            <h1 className="font-serif text-4xl font-normal leading-[1.12] tracking-tight text-ink sm:text-5xl lg:text-[44px] xl:text-[54px] 2xl:text-6xl">
-              Specialist care, within <em>minutes</em>, at every health&nbsp;centre.
-            </h1>
+        {/* 1. Hero Section: Two full halves that align hero copy strictly to Container/Logo on the left */}
+        <section className="relative overflow-hidden bg-sand lg:min-h-[calc(100vh-5rem)]">
+          {/* Shared Container guarantees the hero copy left edge matches the Logo left edge at every width */}
+          <Container className="relative z-10 flex flex-col justify-center py-8 sm:py-10 lg:min-h-[calc(100vh-5rem)] lg:w-full lg:py-12">
+            <div className="lg:w-1/2 lg:pr-10 xl:pr-14">
+              {/* Editorial headline: balanced sizing so buttons remain clearly above the fold at 1080p */}
+              <h1 className="font-serif text-4xl font-normal leading-[1.12] tracking-tight text-ink sm:text-5xl lg:text-[44px] xl:text-[54px] 2xl:text-6xl">
+                Specialist care, within <em>minutes</em>, at every health&nbsp;centre.
+              </h1>
 
-            {/* Well-proportioned checklist with blue circle ticks */}
-            <ul className="mt-6 space-y-3 sm:mt-7 sm:space-y-3.5">
-              {heroChecklist.map((item) => (
-                <li key={item} className="flex items-start gap-3.5">
-                  {/* Blue circular badge containing an SVG tick mark */}
-                  <span
-                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-white sm:h-5.5 sm:w-5.5"
-                    aria-hidden="true"
-                  >
-                    <svg
-                      className="h-3 w-3 sm:h-3.5 sm:w-3.5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      strokeWidth="3"
-                      stroke="currentColor"
+              {/* Well-proportioned checklist with blue circle ticks */}
+              <ul className="mt-6 space-y-3 sm:mt-7 sm:space-y-3.5">
+                {heroChecklist.map((item) => (
+                  <li key={item} className="flex items-start gap-3.5">
+                    {/* Blue circular badge containing an SVG tick mark */}
+                    <span
+                      className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-white sm:h-5.5 sm:w-5.5"
+                      aria-hidden="true"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M4.5 12.75l6 6 9-13.5"
-                      />
-                    </svg>
-                  </span>
-                  <span className="text-base font-normal text-ink sm:text-lg">
-                    {item}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                      <svg
+                        className="h-3 w-3 sm:h-3.5 sm:w-3.5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        strokeWidth="3"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M4.5 12.75l6 6 9-13.5"
+                        />
+                      </svg>
+                    </span>
+                    <span className="text-base font-normal text-ink sm:text-lg">
+                      {item}
+                    </span>
+                  </li>
+                ))}
+              </ul>
 
-            {/* Action buttons: Send a referral (primary) and Find your hub (cream) fully visible above the fold */}
-            <div className="mt-7 flex flex-wrap items-center gap-3.5 sm:mt-8">
-              <Link
-                to="/login"
-                className="inline-flex items-center justify-center rounded-full bg-primary px-7 py-3.5 text-base font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-lg"
-              >
-                Send a referral
-              </Link>
-              <a
-                href="#how"
-                className="inline-flex items-center justify-center rounded-full bg-cream px-7 py-3.5 text-base font-semibold text-ink transition hover:bg-cream/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-lg"
-              >
-                Find your hub
-              </a>
+              {/* Action buttons: Send a referral (primary) and Find your hub (cream) fully visible above the fold */}
+              <div className="mt-7 flex flex-wrap items-center gap-3.5 sm:mt-8">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center rounded-full bg-primary px-7 py-3.5 text-base font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-lg"
+                >
+                  Send a referral
+                </Link>
+                <a
+                  href="#how"
+                  className="inline-flex items-center justify-center rounded-full bg-cream px-7 py-3.5 text-base font-semibold text-ink transition hover:bg-cream/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-lg"
+                >
+                  Find your hub
+                </a>
+              </div>
             </div>
-          </div>
+          </Container>
 
           {/* Right half: Full-bleed photo panel */}
-          <div className="h-[20rem] w-full lg:h-full">
+          <div className="relative h-[20rem] w-full lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-1/2">
             {HERO_IMAGE ? (
-              <img src={HERO_IMAGE} alt="" className="h-full w-full object-cover" />
+              <>
+                <img src={HERO_IMAGE} alt="" className="h-full w-full object-cover" />
+                <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-ink/75 px-3 py-1 text-xs font-medium text-white">
+                  Illustrative image
+                </span>
+              </>
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-apricot/50">
                 <span className="text-sm font-medium text-ink">
@@ -306,13 +320,22 @@ export default function WelcomePage() {
                       <img
                         src={item.image}
                         alt={item.alt}
-                        className="h-full w-full object-cover transition-transform duration-400 motion-safe:group-hover:scale-[1.04] motion-reduce:transform-none"
+                        className={`h-full w-full object-cover transition-transform duration-400 motion-reduce:transform-none ${
+                          item.cropCornerMark
+                            ? 'origin-top-left scale-[1.12] motion-safe:group-hover:scale-[1.16]'
+                            : 'motion-safe:group-hover:scale-[1.04]'
+                        }`}
                         onError={(e) => {
                           e.currentTarget.style.display = 'none'
                         }}
                       />
                     )}
                   </div>
+
+                  {/* Readable caption indicating sample photo without obscuring the bottom text */}
+                  <span className="pointer-events-none absolute top-3 left-3 z-10 rounded-full bg-ink/75 px-2.5 py-1 text-xs font-medium text-white">
+                    Illustrative image
+                  </span>
 
                   {/* Soft dark gradient overlay covering only the lower half of the card */}
                   <div

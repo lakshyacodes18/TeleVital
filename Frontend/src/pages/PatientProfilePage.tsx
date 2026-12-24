@@ -7,6 +7,7 @@ import {
   type ConsentBasis,
   type Patient,
 } from '../data/patients.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 const CONSENT_BASIS_LABELS: Record<ConsentBasis, string> = {
   patient: 'Patient',
@@ -35,6 +36,8 @@ type FetchState = {
 }
 
 export default function PatientProfilePage() {
+  // Never expose a patient's name in browser history or tab titles
+  usePageTitle('Patient · TeleVital')
   const { id } = useParams()
   const { signOut } = useAuth()
 

@@ -26,7 +26,7 @@ function AlertIcon({ className = 'h-4 w-4' }: { className?: string }) {
 }
 
 export function LoginForm() {
-  const { signIn } = useAuth()
+  const { signIn, sessionExpired, clearSessionExpired } = useAuth()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -63,6 +63,8 @@ export function LoginForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (isLoading) return
+    clearSessionExpired()
     setServerError('')
 
     if (!validateFields()) {
@@ -96,6 +98,17 @@ export function LoginForm() {
       <p className="mt-1.5 text-sm text-muted">
         Sign in with your health centre or specialist email.
       </p>
+
+      {/* Shown once when redirected after an active session expires with a 401 */}
+      {sessionExpired && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-5 rounded-xl border border-line bg-sand/70 px-4 py-3 text-sm text-ink"
+        >
+          Your session ended. Please log in again.
+        </div>
+      )}
 
       {/* noValidate disables browser tooltip bubbles so our inline messages render consistently */}
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
@@ -254,6 +267,7 @@ export function LoginForm() {
         New to TeleVital?{' '}
         <Link
           to="/join"
+          onClick={clearSessionExpired}
           className="font-semibold text-primary transition hover:text-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           Join by invitation

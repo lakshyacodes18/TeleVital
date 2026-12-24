@@ -1,7 +1,10 @@
 import { Logo } from '../components/Logo.tsx'
 import { JoinForm } from '../components/JoinForm.tsx'
+import { OfflineBanner } from '../components/app/OfflineBanner.tsx'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 export default function JoinPage() {
+  usePageTitle('Join · TeleVital')
   return (
     <div className="flex min-h-screen flex-col bg-cream text-ink">
       {/* Minimal header with the brand logo linking back to the welcome page */}
@@ -10,6 +13,8 @@ export default function JoinPage() {
           <Logo />
         </div>
       </header>
+
+      <OfflineBanner />
 
       {/* Centred invitation onboarding card */}
       <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6">

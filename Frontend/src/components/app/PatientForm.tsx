@@ -181,6 +181,7 @@ export function PatientForm({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (isSaving) return
     setServerError('')
 
     if (!validateFields() || !gender) {

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { PatientForm } from '../components/app/PatientForm.tsx'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 export default function RegisterPatientPage() {
+  usePageTitle('Register patient · TeleVital')
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>

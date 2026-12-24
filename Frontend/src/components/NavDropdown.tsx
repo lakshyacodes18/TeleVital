@@ -1,4 +1,4 @@
-import { useRef, useEffect, type KeyboardEvent } from 'react'
+import { useRef, useEffect, type FocusEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { NavGroup } from '../data/navigation.ts'
 
@@ -53,6 +53,13 @@ export function NavDropdown({ group, isOpen, onToggle, onOpen, onClose }: NavDro
     }
   }
 
+  // Close menu when keyboard Tab moves focus completely outside this dropdown wrapper
+  const handleBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      onClose()
+    }
+  }
+
   // Closes dropdown and scrolls directly to the section if it is already present in the DOM
   const handleItemClick = (href: string) => {
     onClose()
@@ -71,6 +78,7 @@ export function NavDropdown({ group, isOpen, onToggle, onOpen, onClose }: NavDro
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onKeyDown={handleKeyDown}
+      onBlur={handleBlur}
     >
       <button
         ref={buttonRef}
@@ -97,7 +105,7 @@ export function NavDropdown({ group, isOpen, onToggle, onOpen, onClose }: NavDro
       {/* Absolutely positioned dropdown panel with invisible top bridge padding */}
       {isOpen && (
         <div className="absolute left-0 top-full z-50 pt-2">
-          <div className="min-w-64 rounded-xl border border-line bg-card py-2 shadow-lg">
+          <div className="min-w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-card py-2 shadow-lg">
             <ul role="menu" className="flex flex-col">
               {group.items.map((item) => {
                 // Greyed-out non-clickable item for features coming soon

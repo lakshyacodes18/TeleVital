@@ -2,8 +2,10 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.tsx'
 import { AppShell } from '../components/app/AppShell.tsx'
 import { HealthWorkerHome } from './HealthWorkerHome.tsx'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 export default function AppHomePage() {
+  usePageTitle('Home · TeleVital')
   const { user } = useAuth()
 
   if (!user) {

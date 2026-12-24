@@ -135,6 +135,7 @@ export function JoinForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (isSubmitting) return
     setServerError('')
 
     if (!validateFields()) {
@@ -205,7 +206,10 @@ export function JoinForm() {
         aria-live="polite"
         className="w-full max-w-md rounded-2xl border border-line bg-card p-6 shadow-xs sm:p-8"
       >
-        <div className="flex items-start gap-2.5 rounded-xl border border-apricot bg-sand/70 px-4 py-3.5 text-sm text-ink">
+        <h1 className="font-serif text-2xl font-normal text-ink">
+          Invitation not valid
+        </h1>
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-apricot bg-sand/70 px-4 py-3.5 text-sm text-ink">
           <AlertIcon className="mt-0.5 h-4 w-4 text-primary-dark" />
           <span>{checkError || "This invitation link isn't valid anymore."}</span>
         </div>

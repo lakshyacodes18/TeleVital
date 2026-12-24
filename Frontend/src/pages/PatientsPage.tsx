@@ -6,6 +6,7 @@ import {
   searchPatients,
   type Patient,
 } from '../data/patients.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 type FetchState = {
   query: string
@@ -15,6 +16,7 @@ type FetchState = {
 }
 
 export default function PatientsPage() {
+  usePageTitle('Patients · TeleVital')
   const { user, signOut } = useAuth()
 
   const [searchText, setSearchText] = useState('')

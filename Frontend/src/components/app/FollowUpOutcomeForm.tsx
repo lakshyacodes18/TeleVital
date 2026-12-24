@@ -78,6 +78,7 @@ export function FollowUpOutcomeForm({
 
   const handleOpenConfirm = (event: FormEvent) => {
     event.preventDefault()
+    if (isSaving || showConfirm) return
     setServerError('')
 
     const nextErrors = validate()
@@ -91,7 +92,7 @@ export function FollowUpOutcomeForm({
   }
 
   const handleConfirmSave = async () => {
-    if (!resultChoice) return
+    if (!resultChoice || isSaving) return
     setServerError('')
     setIsSaving(true)
 

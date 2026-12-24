@@ -13,20 +13,26 @@ export function TopBar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [openMobileGroup, setOpenMobileGroup] = useState<string | null>(null)
 
-  // Reference for detecting clicks outside the navigation container
-  const navRef = useRef<HTMLDivElement>(null)
+  // Reference for detecting clicks outside the navigation bar & mobile drawer
+  const navRef = useRef<HTMLElement>(null)
+  const mobileButtonRef = useRef<HTMLButtonElement>(null)
 
-  // Closes any open dropdown when user clicks outside the menu or hits Escape
+  // Closes any open dropdown or mobile drawer when user clicks outside or presses Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
         setOpenGroup(null)
+        setIsMobileMenuOpen(false)
       }
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpenGroup(null)
+        if (isMobileMenuOpen) {
+          setIsMobileMenuOpen(false)
+          mobileButtonRef.current?.focus()
+        }
       }
     }
 
@@ -38,7 +44,7 @@ export function TopBar() {
       document.removeEventListener('mousedown', handleClickOutside)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [])
+  }, [isMobileMenuOpen])
 
   // Type guard to determine if a navigation entry is a group with child links
   const isNavGroup = (item: NavLinkItem | NavGroup): item is NavGroup => {
@@ -57,9 +63,9 @@ export function TopBar() {
   }
 
   return (
-    <header className="sticky top-0 z-50 h-20 bg-cream">
+    <header ref={navRef} className="sticky top-0 z-50 h-20 bg-cream">
       <Container className="h-full">
-        <div ref={navRef} className="flex h-full items-center justify-between">
+        <div className="flex h-full items-center justify-between">
           {/* Logo on the left */}
           <Logo />
 
@@ -125,6 +131,7 @@ export function TopBar() {
           {/* Mobile menu hamburger toggle button */}
           <div className="flex lg:hidden">
             <button
+              ref={mobileButtonRef}
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-expanded={isMobileMenuOpen}
@@ -173,7 +180,7 @@ export function TopBar() {
                         onClick={() =>
                           setOpenMobileGroup(isGroupOpen ? null : item.label)
                         }
-                        className="flex w-full items-center justify-between py-2 text-left text-lg font-medium text-ink"
+                        className="flex min-h-[44px] w-full items-center justify-between py-2 text-left text-lg font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                         aria-expanded={isGroupOpen}
                       >
                         <span>{item.label}</span>

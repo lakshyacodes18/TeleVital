@@ -1,7 +1,9 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { ReferralForm } from '../components/app/ReferralForm.tsx'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 export default function NewReferralPage() {
+  usePageTitle('New referral · TeleVital')
   const [searchParams] = useSearchParams()
   const initialPatientId = searchParams.get('patient')?.trim() ?? ''
 

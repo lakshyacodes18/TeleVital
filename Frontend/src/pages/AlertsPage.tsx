@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAlerts } from '../alerts/AlertsContext.tsx'
 import type { AppNotification } from '../data/notifications.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 function getAlertTitle(notification: AppNotification): string {
   switch (notification.type) {
@@ -51,6 +52,7 @@ function formatUpdatedClock(ms: number): string {
 }
 
 export default function AlertsPage() {
+  usePageTitle('Alerts · TeleVital')
   const {
     list,
     isLoading,
@@ -62,19 +64,26 @@ export default function AlertsPage() {
   } = useAlerts()
   const navigate = useNavigate()
   const [actionError, setActionError] = useState('')
+  const [openingAlertId, setOpeningAlertId] = useState<string | null>(null)
 
   const handleOpenAlert = async (alert: AppNotification) => {
+    if (openingAlertId) return
     setActionError('')
+    setOpeningAlertId(alert._id)
     const result = await markRead(alert._id)
 
     if (!result.ok) {
+      setOpeningAlertId(null)
       setActionError(result.message)
       return
     }
 
     if (alert.consultationId) {
       navigate(`/cases/${alert.consultationId}`)
+      return
     }
+
+    setOpeningAlertId(null)
   }
 
   return (
@@ -204,8 +213,9 @@ export default function AlertsPage() {
               <li key={alert._id}>
                 <button
                   type="button"
+                  disabled={Boolean(openingAlertId)}
                   onClick={() => handleOpenAlert(alert)}
-                  className={`w-full rounded-2xl border p-5 text-left shadow-xs transition hover:border-primary/50 hover:bg-sand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  className={`w-full rounded-2xl border p-5 text-left shadow-xs transition hover:border-primary/50 hover:bg-sand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 ${
                     alert.isRead
                       ? 'border-line bg-card'
                       : 'border-primary/40 bg-primary-soft/25'
@@ -213,7 +223,7 @@ export default function AlertsPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h2 className="font-serif text-xl font-normal text-ink">
-                      {title}
+                      {openingAlertId === alert._id ? 'Opening…' : title}
                     </h2>
 
                     {!alert.isRead && (

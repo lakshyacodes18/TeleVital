@@ -6,6 +6,7 @@ import { getCaseStatusLabel } from '../data/caseStatus.ts'
 import { getFollowUpOutcomeLabel } from '../data/followUpOptions.ts'
 import { RED_FLAG_OPTIONS, VITAL_FIELDS } from '../data/referralOptions.ts'
 import { formatDueDate } from '../lib/dates.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import {
   cancelReferral,
   getReferral,
@@ -32,6 +33,8 @@ type FetchState = {
 }
 
 export default function CaseDetailPage() {
+  // Never expose a patient's name in browser history or tab titles
+  usePageTitle('Case · TeleVital')
   const { id } = useParams()
   const { signOut } = useAuth()
 
@@ -92,7 +95,7 @@ export default function CaseDetailPage() {
   const errorMessage = !isLoading && !notFound ? (fetchState?.error ?? '') : ''
 
   const handleConfirmCancel = async () => {
-    if (!referral) return
+    if (!referral || isCancelling) return
 
     setCancelError('')
     setIsCancelling(true)

@@ -10,6 +10,7 @@ import { getCaseStatusLabel } from '../data/caseStatus.ts'
 import { getFollowUpOutcomeLabel } from '../data/followUpOptions.ts'
 import { RED_FLAG_OPTIONS, VITAL_FIELDS } from '../data/referralOptions.ts'
 import { formatDueDate } from '../lib/dates.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 import {
   acceptCase,
   getSpecialistCase,
@@ -41,6 +42,8 @@ type FetchState = {
 }
 
 export default function SpecialistCasePage() {
+  // Never expose a patient's name in browser history or tab titles
+  usePageTitle('Case review · TeleVital')
   const { id } = useParams()
   const { signOut } = useAuth()
 
@@ -119,7 +122,7 @@ export default function SpecialistCasePage() {
   }, [isLoading, caseData?.status])
 
   const handleAcceptCase = async () => {
-    if (!caseData) return
+    if (!caseData || isAccepting) return
     setAcceptError('')
     setIsAccepting(true)
 

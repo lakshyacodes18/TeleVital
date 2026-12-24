@@ -126,6 +126,7 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
 
   const handleOpenConfirm = (event: FormEvent) => {
     event.preventDefault()
+    if (isSending || showConfirm) return
     setServerError('')
 
     const nextErrors = validateAdviceFields({
@@ -152,6 +153,7 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
   }
 
   const handleConfirmSend = async () => {
+    if (isSending) return
     setServerError('')
     setIsSending(true)
 

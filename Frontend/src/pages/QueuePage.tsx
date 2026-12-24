@@ -12,6 +12,7 @@ import {
   useNewReferralEvents,
   type NewReferralEvent,
 } from '../hooks/useNewReferralEvents.ts'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 type QueueFilter = 'waiting' | 'active' | 'completed'
 
@@ -88,6 +89,7 @@ type QueueFetchState = {
 }
 
 export default function QueuePage() {
+  usePageTitle('Referral queue · TeleVital')
   const { user, signOut } = useAuth()
 
   const [activeFilter, setActiveFilter] = useState<QueueFilter>('waiting')

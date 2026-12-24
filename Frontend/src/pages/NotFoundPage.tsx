@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom'
 import { Container } from '../components/Container.tsx'
 import { TopBar } from '../components/TopBar.tsx'
 import { Footer } from '../components/Footer.tsx'
+import { usePageTitle } from '../hooks/usePageTitle.ts'
 
 export default function NotFoundPage() {
+  usePageTitle('Page not found · TeleVital')
   return (
     <div className="flex min-h-screen flex-col bg-cream text-ink">
       <TopBar />
