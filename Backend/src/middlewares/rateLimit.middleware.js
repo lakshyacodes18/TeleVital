@@ -5,7 +5,7 @@ const { rateLimit } = require("express-rate-limit");
 
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 3,
+    limit: 10,
     skipSuccessfulRequests: true,
     standardHeaders: true,
     legacyHeaders: false,
