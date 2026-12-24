@@ -140,6 +140,12 @@ const consultationSchema = new mongoose.Schema({
     timestamps: true
 })
 
+consultationSchema.index({ status: 1, isActive: 1, doctor: 1, createdAt: 1 });
+consultationSchema.index({ hospital: 1, status: 1 });
+consultationSchema.index({ patient: 1, isActive: 1 });
+consultationSchema.index({ doctor: 1, status: 1 });
+consultationSchema.index({ paramedic: 1, createdAt: -1 });
+
 const consultationModel = mongoose.model("consultation",consultationSchema)
 
 module.exports = consultationModel

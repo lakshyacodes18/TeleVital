@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs")
 const jwt = require('jsonwebtoken')
 const crypto = require('crypto')
 const { sendEmail } = require('../services/email.service')
+const { getFrontendUrl } = require('../config/env')
 
 
 
@@ -142,7 +143,7 @@ async function forgotPassword(req, res) {
             await user.save();
 
             // Email the ORIGINAL (unhashed) token as part of the reset URL
-            const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${plainToken}`;
+            const resetUrl = `${getFrontendUrl()}/reset-password/${plainToken}`;
 
             const html = `
             <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:32px;">

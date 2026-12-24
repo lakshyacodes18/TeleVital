@@ -46,6 +46,8 @@ const userSchema = new mongoose.Schema({
     timestamps: true,
 });
 
+userSchema.index({ resetPasswordToken: 1 }, { sparse: true });
+
 const userModel = mongoose.model('user',userSchema);
 
 module.exports = userModel;

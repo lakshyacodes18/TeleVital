@@ -1,7 +1,7 @@
 const { rateLimit } = require("express-rate-limit");
 
-// Note: Behind a reverse proxy in production, Express "trust proxy" must be configured
-// accurately (do not leave it unset or overly permissive) or all users will share one IP.
+// Note: Behind a reverse proxy in production, Express "trust proxy" is configured in
+// app.js via TRUST_PROXY so rate limiting sees each user's real IP rather than the proxy's IP.
 
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

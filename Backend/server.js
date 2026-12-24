@@ -1,12 +1,9 @@
 require("dotenv").config();
 
-// Require critical configuration before loading app modules or accepting requests
-for (const envName of ["JWT_SECRET", "MONGODB_URI"]) {
-    if (!process.env[envName]) {
-        console.error(`Missing required environment variable: ${envName}`);
-        process.exit(1);
-    }
-}
+const { validateStartupEnv } = require("./src/config/env");
+
+// Require critical environment variables and frontend build (when enabled) before starting
+validateStartupEnv();
 
 const http = require("http");
 const app = require("./src/app");

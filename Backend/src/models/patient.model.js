@@ -77,5 +77,7 @@ const patientSchema = new mongoose.Schema(
     timestamps: true
 });
 
+patientSchema.index({ hospital: 1, createdAt: -1 });
+
 const patientModel = mongoose.model("patient", patientSchema);
 module.exports = patientModel;

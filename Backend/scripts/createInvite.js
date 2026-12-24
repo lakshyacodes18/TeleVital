@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const inviteModel = require('../src/models/invite.model');
+const { getFrontendUrl } = require('../src/config/env');
 
 const VALID_ROLES = ['paramedic', 'doctor'];
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -45,7 +46,7 @@ async function main() {
             expiresAt,
         });
 
-        console.log(`http://localhost:5173/join?token=${plainToken}`);
+        console.log(`${getFrontendUrl()}/join?token=${plainToken}`);
     } catch (err) {
         // Log only the error type/code so connection strings or env values are never exposed
         console.error('Failed to create invite:', err.name, err.code ? `(${err.code})` : '');
