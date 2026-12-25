@@ -4,6 +4,7 @@ async function createAuditLog({
     user,
     consultation = null,
     patient = null,
+    targetUser = null,
     action,
     description,
     metadata = {}
@@ -15,6 +16,7 @@ async function createAuditLog({
             user,
             consultation,
             patient,
+            targetUser,
             action,
             description,
             metadata

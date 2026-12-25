@@ -18,7 +18,7 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['paramedic' , 'doctor'],
+        enum: ['paramedic', 'doctor', 'admin'],
         required: true,
     },
     hospital: {
@@ -38,6 +38,10 @@ const userSchema = new mongoose.Schema({
         default: null,
     },
     resetPasswordExpire: {
+        type: Date,
+        default: null,
+    },
+    passwordChangedAt: {
         type: Date,
         default: null,
     },

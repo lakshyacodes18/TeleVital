@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const userModel = require("../../src/models/user.model");
 const patientModel = require("../../src/models/patient.model");
@@ -17,6 +18,8 @@ async function seedTestData() {
         doctor2,
         inactiveNurse,
         inactiveDoctor,
+        admin1,
+        admin2,
     ] = await userModel.create([
         {
             name: "Nurse Ananya Sample",
@@ -81,6 +84,24 @@ async function seedTestData() {
             phone: "9800000007",
             isActive: false,
         },
+        {
+            name: "Admin One",
+            email: "admin1@televital.test",
+            password: hashedPassword,
+            role: "admin",
+            hospital: "TeleVital administration",
+            phone: "9800000008",
+            isActive: true,
+        },
+        {
+            name: "Admin Two",
+            email: "admin2@televital.test",
+            password: hashedPassword,
+            role: "admin",
+            hospital: "TeleVital administration",
+            phone: "9800000009",
+            isActive: true,
+        },
     ]);
 
     const [patientWithConsent, patientWithoutConsent] =
@@ -125,6 +146,8 @@ async function seedTestData() {
             doctor2,
             inactiveNurse,
             inactiveDoctor,
+            admin1,
+            admin2,
         },
         patients: {
             patientWithConsent,
@@ -156,8 +179,30 @@ async function createReferralThroughApi(client, patientId, overrides = {}) {
     return res.body.consultation;
 }
 
+// Mirrors forgotPassword's token creation and SHA-256 storage for reset-password tests
+async function createPasswordResetTokenForUser(userId) {
+    const plainToken = crypto.randomBytes(32).toString("hex");
+    const hashedToken = crypto
+        .createHash("sha256")
+        .update(plainToken)
+        .digest("hex");
+
+    await userModel.updateOne(
+        { _id: userId },
+        {
+            $set: {
+                resetPasswordToken: hashedToken,
+                resetPasswordExpire: new Date(Date.now() + 15 * 60 * 1000),
+            },
+        }
+    );
+
+    return plainToken;
+}
+
 module.exports = {
     TEST_PASSWORD,
     seedTestData,
     createReferralThroughApi,
+    createPasswordResetTokenForUser,
 };

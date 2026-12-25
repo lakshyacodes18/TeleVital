@@ -9,7 +9,7 @@ const inviteSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['paramedic', 'doctor'],
+        enum: ['paramedic', 'doctor', 'admin'],
         required: true,
     },
     hospital: {
@@ -28,6 +28,15 @@ const inviteSchema = new mongoose.Schema({
     },
     usedAt: {
         type: Date,
+        default: null,
+    },
+    revokedAt: {
+        type: Date,
+        default: null,
+    },
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'user',
         default: null,
     },
 },

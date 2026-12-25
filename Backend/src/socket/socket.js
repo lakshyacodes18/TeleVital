@@ -46,7 +46,20 @@ function getIO() {
     return io;
 }
 
+function disconnectUser(userId) {
+    if (!io || !userId) {
+        return;
+    }
+
+    try {
+        io.in(`user:${String(userId)}`).disconnectSockets(true);
+    } catch (err) {
+        console.error("disconnectUser failed:", err.message);
+    }
+}
+
 module.exports = {
     initializeSocket,
     getIO,
+    disconnectUser,
 };

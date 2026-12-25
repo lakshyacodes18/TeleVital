@@ -18,6 +18,11 @@ const auditSchema = new mongoose.Schema(
             ref: "patient"
         },
 
+        targetUser: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "user"
+        },
+
         action: {
             type: String,
             enum: [
@@ -30,7 +35,13 @@ const auditSchema = new mongoose.Schema(
                 "CONSULTATION_COMPLETED",
                 "CONSULTATION_CANCELLED",
                 "FOLLOWUP_RECORDED",
-                "AI_SUMMARY_GENERATED"
+                "AI_SUMMARY_GENERATED",
+                "USER_DEACTIVATED",
+                "USER_REACTIVATED",
+                "INVITE_CREATED",
+                "INVITE_REVOKED",
+                "PASSWORD_RESET_LINK_CREATED",
+                "PASSWORD_RESET_COMPLETED"
             ],
             required: true
         },
@@ -56,6 +67,7 @@ auditSchema.index({ action: 1 });
 auditSchema.index({ consultation: 1 });
 auditSchema.index({ patient: 1 });
 auditSchema.index({ user: 1 });
+auditSchema.index({ targetUser: 1 });
 
 const auditModel = mongoose.model("audit", auditSchema);
 

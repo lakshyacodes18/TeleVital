@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const inviteModel = require('../models/invite.model');
 const userModel = require('../models/user.model');
+const { validatePassword } = require('../utils/passwordPolicy');
 
 const INVALID_INVITE_MESSAGE = "This invitation link isn't valid anymore.";
 
@@ -27,6 +28,7 @@ async function checkInvite(req, res) {
         const invite = await inviteModel.findOne({
             tokenHash,
             usedAt: null,
+            revokedAt: null,
             expiresAt: { $gt: new Date() },
         });
 
@@ -59,8 +61,7 @@ async function acceptInvite(req, res) {
         if (
             typeof token !== 'string' ||
             typeof name !== 'string' ||
-            typeof phone !== 'string' ||
-            typeof password !== 'string'
+            typeof phone !== 'string'
         ) {
             return res.status(400).json({
                 message: 'Token, name, phone, and password are required.',
@@ -71,15 +72,16 @@ async function acceptInvite(req, res) {
         const trimmedName = name.trim();
         const trimmedPhone = phone.trim();
 
-        if (!trimmedToken || !trimmedName || !trimmedPhone || !password) {
+        if (!trimmedToken || !trimmedName || !trimmedPhone) {
             return res.status(400).json({
                 message: 'Token, name, phone, and password are required.',
             });
         }
 
-        if (password.length < 8) {
+        const passwordError = validatePassword(password);
+        if (passwordError) {
             return res.status(400).json({
-                message: 'Password must be at least 8 characters.',
+                message: passwordError,
             });
         }
 
@@ -91,6 +93,7 @@ async function acceptInvite(req, res) {
             {
                 tokenHash,
                 usedAt: null,
+                revokedAt: null,
                 expiresAt: { $gt: now },
             },
             {

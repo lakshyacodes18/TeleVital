@@ -33,6 +33,14 @@ async function socketAuth(socket, next) {
             return next(new Error("Unauthorized"));
         }
 
+        // JWT iat is in whole seconds, so floor passwordChangedAt to whole seconds before comparing
+        if (
+            user.passwordChangedAt &&
+            decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)
+        ) {
+            return next(new Error("Unauthorized"));
+        }
+
         socket.user = user;
 
         next();

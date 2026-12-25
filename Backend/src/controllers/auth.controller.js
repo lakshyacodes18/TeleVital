@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken')
 const crypto = require('crypto')
 const { sendEmail } = require('../services/email.service')
 const { getFrontendUrl } = require('../config/env')
+const { validatePassword } = require('../utils/passwordPolicy')
 
 
 
@@ -102,8 +103,17 @@ async function logoutUser(req,res){
 }
 
 async function getProfile(req,res){
+    const safeUser =
+        req.user && typeof req.user.toObject === "function"
+            ? req.user.toObject()
+            : { ...req.user };
+    delete safeUser.password;
+    delete safeUser.passwordChangedAt;
+    delete safeUser.resetPasswordToken;
+    delete safeUser.resetPasswordExpire;
+
     res.status(200).json({
-        user: req.user
+        user: safeUser
     })
 }
 
@@ -192,12 +202,13 @@ async function resetPassword(req, res) {
         const { token } = req.params;
         const { password } = req.body || {};
 
-        if (!token || typeof token !== "string" || typeof password !== "string" || !password) {
+        if (!token || typeof token !== "string") {
             return res.status(400).json({ message: "Token and new password are required." });
         }
 
-        if (password.length < 8) {
-            return res.status(400).json({ message: "Password must be at least 8 characters." });
+        const passwordError = validatePassword(password);
+        if (passwordError) {
+            return res.status(400).json({ message: passwordError });
         }
 
         // Hash the received plain token to compare against the stored hash
@@ -211,16 +222,19 @@ async function resetPassword(req, res) {
             resetPasswordExpire: { $gt: new Date() }, // must not be expired
         });
 
-        if (!user) {
+        if (!user || user.isActive === false) {
             return res.status(400).json({ message: "Reset link is invalid or has expired." });
         }
+
+        const now = new Date();
 
         // Hash new password using bcrypt — same as registration
         user.password = await bcrypt.hash(password, 10);
 
-        // Invalidate the token immediately after use
+        // Invalidate the token immediately and revoke older JWT sessions issued before now
         user.resetPasswordToken = null;
         user.resetPasswordExpire = null;
+        user.passwordChangedAt = now;
 
         await user.save();
 

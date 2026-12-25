@@ -6,7 +6,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const inviteModel = require('../src/models/invite.model');
 const { getFrontendUrl } = require('../src/config/env');
 
-const VALID_ROLES = ['paramedic', 'doctor'];
+const VALID_ROLES = ['paramedic', 'doctor', 'admin'];
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 async function main() {
@@ -17,12 +17,12 @@ async function main() {
     const hospital = typeof rawHospital === 'string' ? rawHospital.trim() : '';
 
     if (!email || !role || !hospital) {
-        console.error('Usage: node scripts/createInvite.js <email> <role> "<hospital>"');
+        console.error('Usage: node scripts/createInvite.js <email> <paramedic|doctor|admin> "<hospital>"');
         process.exit(1);
     }
 
     if (!VALID_ROLES.includes(role)) {
-        console.error('Role must be "paramedic" or "doctor".');
+        console.error('Role must be "paramedic", "doctor", or "admin".');
         process.exit(1);
     }
 
@@ -45,6 +45,10 @@ async function main() {
             tokenHash,
             expiresAt,
         });
+
+        if (role === 'admin') {
+            console.log('This invitation creates an ADMINISTRATOR account.');
+        }
 
         console.log(`${getFrontendUrl()}/join?token=${plainToken}`);
     } catch (err) {

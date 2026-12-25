@@ -19,6 +19,15 @@ async function protect(req,res,next){
                 message: "Unauthorized access"
             })
         }
+        // JWT iat is in whole seconds, so floor passwordChangedAt to whole seconds before comparing
+        if (
+            user.passwordChangedAt &&
+            decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)
+        ) {
+            return res.status(401).json({
+                message: "Unauthorized access"
+            })
+        }
         req.user = user
         next()
     }
