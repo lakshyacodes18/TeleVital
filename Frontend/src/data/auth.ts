@@ -1,4 +1,17 @@
-export type UserRole = 'paramedic' | 'doctor'
+export type UserRole = 'paramedic' | 'doctor' | 'admin'
+
+export function getHomePathForRole(role?: UserRole): string {
+  switch (role) {
+    case 'doctor':
+      return '/queue'
+    case 'admin':
+      return '/admin'
+    case 'paramedic':
+      return '/home'
+    default:
+      return '/'
+  }
+}
 
 export type AuthUser = {
   id: string
@@ -27,6 +40,10 @@ export type GetCurrentUserResult =
 export type LogoutResult =
   | { ok: true; message: string }
   | { ok: false; message: string }
+
+export type ResetPasswordResult =
+  | { ok: true; message: string }
+  | { ok: false; message: string; rateLimited?: boolean }
 
 const NETWORK_ERROR_MESSAGE =
   "Can't reach the server. Check your connection and try again."
@@ -69,7 +86,11 @@ function normalizeUser(raw: unknown): AuthUser | null {
   const name = typeof record.name === 'string' ? record.name : ''
   const email = typeof record.email === 'string' ? record.email : ''
   const role =
-    record.role === 'paramedic' || record.role === 'doctor' ? record.role : null
+    record.role === 'paramedic' ||
+    record.role === 'doctor' ||
+    record.role === 'admin'
+      ? record.role
+      : null
   const hospital = typeof record.hospital === 'string' ? record.hospital : ''
 
   if (!id || !name || !email || !role) {
@@ -169,6 +190,48 @@ export async function logoutUser(): Promise<LogoutResult> {
       typeof parsed.data.message === 'string' && parsed.data.message
         ? parsed.data.message
         : 'User logged out successfully'
+
+    return { ok: true, message }
+  } catch {
+    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+}
+
+// Completes a password reset using the one-time token from the URL
+export async function resetPassword(
+  token: string,
+  password: string
+): Promise<ResetPasswordResult> {
+  try {
+    const response = await fetch(
+      `/api/auth/reset-password/${encodeURIComponent(token)}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ password }),
+      }
+    )
+
+    const parsed = await parseJsonResponse(response)
+    if (!parsed.ok) {
+      return parsed
+    }
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        rateLimited: response.status === 429,
+        message: getErrorMessage(parsed.data),
+      }
+    }
+
+    const message =
+      typeof parsed.data.message === 'string' && parsed.data.message
+        ? parsed.data.message
+        : 'Password reset successful. You can now sign in.'
 
     return { ok: true, message }
   } catch {

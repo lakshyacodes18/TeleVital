@@ -213,7 +213,7 @@ export function LoginForm() {
               aria-live="polite"
               className="mt-2 rounded-xl border border-line bg-sand/60 px-3.5 py-2 text-sm text-ink"
             >
-              Password reset is coming soon
+              Ask your administrator for a password reset link.
             </p>
           )}
         </div>

@@ -12,9 +12,17 @@ export default function AppHomePage() {
     return null
   }
 
-  // Specialists land directly on the Referral queue workspace
+  // Redirect non-paramedic roles straight to their own workspace home
   if (user.role === 'doctor') {
     return <Navigate to="/queue" replace />
+  }
+
+  if (user.role === 'admin') {
+    return <Navigate to="/admin" replace />
+  }
+
+  if (user.role !== 'paramedic') {
+    return <Navigate to="/" replace />
   }
 
   return (

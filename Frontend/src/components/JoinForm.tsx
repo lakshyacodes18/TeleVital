@@ -10,6 +10,7 @@ import type { UserRole } from '../data/auth.ts'
 const ROLE_LABELS: Record<UserRole, string> = {
   paramedic: 'Health worker',
   doctor: 'Specialist doctor',
+  admin: 'Administrator',
 }
 
 function AlertIcon({ className = 'h-4 w-4' }: { className?: string }) {

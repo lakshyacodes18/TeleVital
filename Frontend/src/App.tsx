@@ -3,6 +3,7 @@ import { Link, Navigate, Routes, Route } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthContext.tsx'
 import { AlertsProvider } from './alerts/AlertsContext.tsx'
 import { ProtectedRoute } from './auth/ProtectedRoute.tsx'
+import { getHomePathForRole } from './data/auth.ts'
 import { AppShell } from './components/app/AppShell.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { Logo } from './components/Logo.tsx'
@@ -10,6 +11,7 @@ import { usePageTitle } from './hooks/usePageTitle.ts'
 import WelcomePage from './pages/WelcomePage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import JoinPage from './pages/JoinPage.tsx'
+import ResetPasswordPage from './pages/ResetPasswordPage.tsx'
 import AppHomePage from './pages/AppHomePage.tsx'
 import PatientsPage from './pages/PatientsPage.tsx'
 import RegisterPatientPage from './pages/RegisterPatientPage.tsx'
@@ -21,25 +23,38 @@ import FollowUpsPage from './pages/FollowUpsPage.tsx'
 import AlertsPage from './pages/AlertsPage.tsx'
 import QueuePage from './pages/QueuePage.tsx'
 import SpecialistCasePage from './pages/SpecialistCasePage.tsx'
+import AdminStaffPage from './pages/AdminStaffPage.tsx'
+import AdminInvitesPage from './pages/AdminInvitesPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 
-// Restricts Health worker pages so doctor accounts are redirected back to /queue
+// Restricts Health worker pages strictly to paramedic accounts
 function HealthWorkerRoute({ children }: { children: ReactNode }) {
   const { user } = useAuth()
 
-  if (user?.role === 'doctor') {
-    return <Navigate to="/queue" replace />
+  if (user?.role !== 'paramedic') {
+    return <Navigate to={getHomePathForRole(user?.role)} replace />
   }
 
   return <AppShell>{children}</AppShell>
 }
 
-// Restricts Specialist pages so health worker accounts are redirected back to /home
+// Restricts Specialist pages strictly to doctor accounts
 function DoctorRoute({ children }: { children: ReactNode }) {
   const { user } = useAuth()
 
   if (user?.role !== 'doctor') {
-    return <Navigate to="/home" replace />
+    return <Navigate to={getHomePathForRole(user?.role)} replace />
+  }
+
+  return <AppShell>{children}</AppShell>
+}
+
+// Restricts Administrator pages strictly to admin accounts
+function AdminRoute({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+
+  if (user?.role !== 'admin') {
+    return <Navigate to={getHomePathForRole(user?.role)} replace />
   }
 
   return <AppShell>{children}</AppShell>
@@ -50,9 +65,13 @@ function SignedInNotFound() {
   const { user } = useAuth()
   usePageTitle('Page not found · TeleVital')
 
-  const isDoctor = user?.role === 'doctor'
-  const homePath = isDoctor ? '/queue' : '/home'
-  const homeLabel = isDoctor ? 'Go to queue' : 'Go to home'
+  const homePath = getHomePathForRole(user?.role)
+  const homeLabel =
+    user?.role === 'doctor'
+      ? 'Go to queue'
+      : user?.role === 'admin'
+        ? 'Go to staff'
+        : 'Go to home'
 
   return (
     <AppShell>
@@ -71,7 +90,7 @@ function SignedInNotFound() {
             >
               {homeLabel}
             </Link>
-            {!isDoctor && (
+            {user?.role === 'paramedic' && (
               <Link
                 to="/patients"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-ink/25 bg-cream px-6 py-2.5 text-sm font-semibold text-ink transition hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -139,6 +158,7 @@ function App() {
           <Route path="/faq" element={<WelcomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/join" element={<JoinPage />} />
+          <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
           <Route
             path="/home"
             element={
@@ -244,6 +264,26 @@ function App() {
                 <DoctorRoute>
                   <SpecialistCasePage />
                 </DoctorRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <AdminRoute>
+                  <AdminStaffPage />
+                </AdminRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/invites"
+            element={
+              <ProtectedRoute>
+                <AdminRoute>
+                  <AdminInvitesPage />
+                </AdminRoute>
               </ProtectedRoute>
             }
           />

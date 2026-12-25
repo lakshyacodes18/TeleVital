@@ -8,6 +8,8 @@ export type AppNavIcon =
   | 'followups'
   | 'alerts'
   | 'queue'
+  | 'staff'
+  | 'invites'
 
 export type AppNavItem = {
   label: string
@@ -38,6 +40,21 @@ export const doctorNavItems: AppNavItem[] = [
   { label: 'Alerts', href: '/alerts', icon: 'alerts', built: false },
 ]
 
+// Single source of truth for Administrator workspace navigation (no Alerts or clinical links)
+export const adminNavItems: AppNavItem[] = [
+  { label: 'Staff', href: '/admin', icon: 'staff', built: true },
+  { label: 'Invitations', href: '/admin/invites', icon: 'invites', built: true },
+]
+
 export function getNavItemsForRole(role?: UserRole): AppNavItem[] {
-  return role === 'doctor' ? doctorNavItems : healthWorkerNavItems
+  switch (role) {
+    case 'paramedic':
+      return healthWorkerNavItems
+    case 'doctor':
+      return doctorNavItems
+    case 'admin':
+      return adminNavItems
+    default:
+      return []
+  }
 }
