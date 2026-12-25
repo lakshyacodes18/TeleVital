@@ -17,6 +17,7 @@ const auditRoutes = require("./routes/audit.routes");
 const analyticsRouter = require("./routes/analytics.routes");
 const searchRouter = require("./routes/search.routes");
 const notificationRoutes = require("./routes/notification.routes");
+const adminRoutes = require("./routes/admin.routes");
 
 
 
@@ -51,6 +52,7 @@ app.use('/api/consultation', consultationRoutes)
 // app.use("/api/analytics", analyticsRouter);
 app.use("/api/search",searchRouter)
 app.use("/api/notifications",notificationRoutes);
+app.use("/api/admin", adminRoutes);
 
 // Return JSON 404 for any unmatched /api route
 app.use("/api", (req, res) => {

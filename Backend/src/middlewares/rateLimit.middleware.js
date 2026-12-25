@@ -62,10 +62,23 @@ const searchLimiter = rateLimit({
     },
 });
 
+const adminLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 60,
+    keyGenerator: (req) => String(req.user._id),
+    standardHeaders: true,
+    legacyHeaders: false,
+    statusCode: 429,
+    message: {
+        message: "Too many requests. Please wait a moment and try again.",
+    },
+});
+
 module.exports = {
     loginLimiter,
     forgotPasswordLimiter,
     resetPasswordLimiter,
     inviteLimiter,
     searchLimiter,
+    adminLimiter,
 };
