@@ -6,3 +6,5 @@ dist/
 .DS_Store
 *.log
 AGENTS.md
+CODEMAP.md
+docs/
