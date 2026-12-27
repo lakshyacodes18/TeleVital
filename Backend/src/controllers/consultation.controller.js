@@ -301,7 +301,7 @@ async function acceptConsultation(req, res) {
             patient: consultation.patient._id,
             consultation: consultation._id,
             action: "CONSULTATION_ACCEPTED",
-            description: `Doctor ${consultation.doctor.name} accepted referral`
+            description: "Doctor accepted referral"
         });
     try{
 
@@ -496,7 +496,7 @@ async function completeConsultation(req, res) {
             patient: consultation.patient._id,
             consultation: consultation._id,
             action: "CONSULTATION_COMPLETED",
-            description: `Doctor ${consultation.doctor.name} completed referral`
+            description: "Doctor completed referral"
         });
     try{
         await notificationService.createNotification({

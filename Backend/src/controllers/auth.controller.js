@@ -5,6 +5,7 @@ const crypto = require('crypto')
 const { sendEmail } = require('../services/email.service')
 const { getFrontendUrl } = require('../config/env')
 const { validatePassword } = require('../utils/passwordPolicy')
+const { createAuditLog } = require('../services/audit.service')
 
 
 
@@ -237,6 +238,13 @@ async function resetPassword(req, res) {
         user.passwordChangedAt = now;
 
         await user.save();
+
+        await createAuditLog({
+            user: user._id,
+            targetUser: user._id,
+            action: "PASSWORD_RESET_COMPLETED",
+            description: "Account recovery completed",
+        });
 
         return res.status(200).json({ message: "Password reset successful. You can now sign in." });
     } catch (err) {

@@ -14,8 +14,7 @@ async function search(req, res) {
             action: "PATIENT_SEARCHED",
             description: `Performed search (${searchResults.patients.length} patient results)`,
             metadata: {
-                patientResultCount: searchResults.patients.length,
-                totalResults: searchResults.totalResults
+                patientResultCount: searchResults.patients.length
             }
         });
 

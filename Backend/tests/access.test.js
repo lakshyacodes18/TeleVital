@@ -3,6 +3,7 @@ require("./helpers/testEnv");
 const crypto = require("crypto");
 const { after, before, describe, it } = require("node:test");
 const assert = require("node:assert/strict");
+const auditModel = require("../src/models/audit.model");
 const inviteModel = require("../src/models/invite.model");
 const patientModel = require("../src/models/patient.model");
 const userModel = require("../src/models/user.model");
@@ -230,11 +231,14 @@ describe("Access control, privacy, and workflow invariants", () => {
         assert.equal(searchByPhoneRes.status, 200);
         assert.equal(searchByPhoneRes.body.totalResults, 0);
         assert.equal(searchByPhoneRes.body.patients.length, 0);
-        // Check result arrays rather than rawText because /api/search echoes `body.query` back
-        const phoneSearchPayload = JSON.stringify({
-            patients: searchByPhoneRes.body.patients,
-            consultations: searchByPhoneRes.body.consultations,
-        });
+        // Check patients array and verify consultations key is absent
+        assert.ok(
+            !("consultations" in searchByPhoneRes.body),
+            "Rule broken: /api/search still returned a consultations key"
+        );
+        const phoneSearchPayload = JSON.stringify(
+            searchByPhoneRes.body.patients
+        );
         assert.ok(
             !phoneSearchPayload.includes(target.name) &&
                 !phoneSearchPayload.includes(target.phone),
@@ -712,5 +716,179 @@ describe("Access control, privacy, and workflow invariants", () => {
             "Sample PHC",
             "Rule broken: invite accept allowed body to spoof hospital"
         );
+    });
+
+    it("GET /api/search returns patients only with no consultations key and totalResults matching patients.length", async () => {
+        const res = await nurseA1Client.get(
+            `/api/search?q=${encodeURIComponent("Meera")}`
+        );
+        assert.equal(res.status, 200);
+        assert.ok(
+            !("consultations" in res.body),
+            "Rule broken: /api/search returned a consultations key"
+        );
+        assert.equal(
+            res.body.totalResults,
+            res.body.patients.length,
+            "Rule broken: totalResults does not match patients.length"
+        );
+
+        const emptyRes = await nurseA1Client.get("/api/search?q=");
+        assert.equal(emptyRes.status, 200);
+        assert.ok(
+            !("consultations" in emptyRes.body),
+            "Rule broken: empty /api/search returned a consultations key"
+        );
+        assert.equal(emptyRes.body.totalResults, 0);
+        assert.deepEqual(emptyRes.body.patients, []);
+    });
+
+    it("audit logs record all clinical actions without leaking patient or staff names, phones, addresses, or search queries", async () => {
+        const auditPatientPayload = {
+            name: "Kiran AuditPatient",
+            age: 35,
+            gender: "Male",
+            phone: "9822200044",
+            address: "44 Temple Street, Audit Block",
+            consentGiven: true,
+            consentBasis: "patient",
+        };
+
+        const createRes = await nurseA1Client.post(
+            "/api/patient",
+            auditPatientPayload
+        );
+        assert.equal(createRes.status, 201);
+        const createdPatient = createRes.body.patient;
+
+        const viewRes = await nurseA1Client.get(
+            `/api/patient/${createdPatient._id}`
+        );
+        assert.equal(viewRes.status, 200);
+
+        const updateRes = await nurseA1Client.put(
+            `/api/patient/${createdPatient._id}`,
+            { age: 36, medicalHistory: "Updated audit test history" }
+        );
+        assert.equal(updateRes.status, 200);
+
+        const searchByNameRes = await nurseA1Client.get(
+            `/api/search?q=${encodeURIComponent(auditPatientPayload.name)}`
+        );
+        assert.equal(searchByNameRes.status, 200);
+
+        const searchByPhoneRes = await nurseA1Client.get(
+            `/api/search?q=${encodeURIComponent(auditPatientPayload.phone)}`
+        );
+        assert.equal(searchByPhoneRes.status, 200);
+
+        const ref1 = await createReferralThroughApi(
+            nurseA1Client,
+            createdPatient._id
+        );
+        const acceptRes = await doctor1Client.patch(
+            `/api/consultation/${ref1._id}/accept`
+        );
+        assert.equal(acceptRes.status, 200);
+
+        const completeRes = await doctor1Client.patch(
+            `/api/consultation/${ref1._id}/complete`,
+            {
+                diagnosis: "Stable",
+                prescription: "Rest",
+                doctorNotes: "Monitor closely",
+                followUp: {
+                    requested: true,
+                    dueDate: todayUtcYmd(),
+                    instruction: "Recheck vitals",
+                },
+            }
+        );
+        assert.equal(completeRes.status, 200);
+
+        const followUpRes = await nurseA1Client.patch(
+            `/api/consultation/${ref1._id}/follow-up`,
+            {
+                result: "Better",
+                note: "Vitals normal",
+            }
+        );
+        assert.equal(followUpRes.status, 200);
+
+        const ref2 = await createReferralThroughApi(
+            nurseA1Client,
+            createdPatient._id
+        );
+        const cancelRes = await nurseA1Client.patch(
+            `/api/consultation/${ref2._id}/cancel`
+        );
+        assert.equal(cancelRes.status, 200);
+
+        const expectedActions = [
+            "PATIENT_CREATED",
+            "PATIENT_VIEWED",
+            "PATIENT_UPDATED",
+            "PATIENT_SEARCHED",
+            "CONSULTATION_CREATED",
+            "CONSULTATION_ACCEPTED",
+            "CONSULTATION_COMPLETED",
+            "CONSULTATION_CANCELLED",
+            "FOLLOWUP_RECORDED",
+        ];
+
+        const auditDocs = await auditModel
+            .find({ action: { $in: expectedActions } })
+            .lean();
+
+        const foundActions = new Set(auditDocs.map((doc) => doc.action));
+        for (const action of expectedActions) {
+            assert.ok(
+                foundActions.has(action),
+                `Rule broken: missing audit action ${action}`
+            );
+        }
+
+        const sensitiveStrings = [
+            auditPatientPayload.name,
+            auditPatientPayload.phone,
+            auditPatientPayload.address,
+            data.patients.patientWithConsent.name,
+            data.patients.patientWithConsent.phone,
+            data.patients.patientWithConsent.address,
+            data.patients.patientWithoutConsent.name,
+            data.patients.patientWithoutConsent.phone,
+            data.patients.patientWithoutConsent.address,
+            data.users.nurseA1.name,
+            data.users.nurseA2.name,
+            data.users.nurseB.name,
+            data.users.doctor1.name,
+            data.users.doctor2.name,
+        ];
+
+        for (const entry of auditDocs) {
+            const raw = JSON.stringify(entry);
+            for (const sensitive of sensitiveStrings) {
+                assert.ok(
+                    !raw.includes(sensitive),
+                    `Rule broken: audit ${entry.action} leaked "${sensitive}"`
+                );
+            }
+        }
+
+        const searchAudits = auditDocs.filter(
+            (doc) => doc.action === "PATIENT_SEARCHED"
+        );
+        assert.ok(
+            searchAudits.length >= 2,
+            "Rule broken: expected at least 2 PATIENT_SEARCHED audit entries"
+        );
+        for (const entry of searchAudits) {
+            const raw = JSON.stringify(entry);
+            assert.ok(
+                !raw.includes(auditPatientPayload.name) &&
+                    !raw.includes(auditPatientPayload.phone),
+                "Rule broken: PATIENT_SEARCHED audit leaked query text or result data"
+            );
+        }
     });
 });

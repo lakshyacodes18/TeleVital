@@ -61,7 +61,7 @@ async function createPatient(req,res){
             user: req.user._id,
             patient: patient._id,
             action: "PATIENT_CREATED",
-            description: `Created patient ${patient.name}`
+            description: "Created patient record"
         });
 
 

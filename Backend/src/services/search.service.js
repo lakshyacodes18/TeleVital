@@ -1,5 +1,4 @@
 const patientModel = require("../models/patient.model");
-const consultationModel = require("../models/consultation.model");
 
 function escapeRegex(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -22,62 +21,30 @@ async function globalSearch(query, user) {
             return {
                 query: "",
                 totalResults: 0,
-                patients: [],
-                consultations: []
+                patients: []
             };
         }
 
         const searchRegex = new RegExp(escapeRegex(query), "i");
         const hospitalFilter = buildHospitalFilter(user && user.hospital);
 
-        const [patients, consultations] = await Promise.all([
-
-            hospitalFilter
-                ? patientModel.find({
-                    hospital: hospitalFilter,
-                    $or: [
-                        { name: searchRegex },
-                        { phone: searchRegex },
-                        { bloodGroup: searchRegex }
-                    ]
-                })
-                .select("name age gender phone")
-                .limit(10)
-                : Promise.resolve([]),
-
-            user && user._id
-                ? consultationModel.find({
-                    $and: [
-                        {
-                            $or: [
-                                { createdBy: user._id },
-                                { doctor: user._id }
-                            ]
-                        },
-                        {
-                            $or: [
-                                { status: searchRegex },
-                                { priority: searchRegex }
-                            ]
-                        }
-                    ]
-                })
-                .populate("patient", "name age gender")
-                .populate("doctor", "name")
-                .populate("paramedic", "name")
-                .limit(10)
-                : Promise.resolve([])
-        ]);
+        const patients = hospitalFilter
+            ? await patientModel.find({
+                hospital: hospitalFilter,
+                $or: [
+                    { name: searchRegex },
+                    { phone: searchRegex },
+                    { bloodGroup: searchRegex }
+                ]
+            })
+            .select("name age gender phone")
+            .limit(10)
+            : [];
 
         return {
-
             query,
-
-            totalResults:
-                patients.length + consultations.length,
-
-            patients,
-            consultations
+            totalResults: patients.length,
+            patients
         };
 
     } catch (err) {

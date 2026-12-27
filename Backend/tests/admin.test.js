@@ -5,7 +5,11 @@ const assert = require("node:assert/strict");
 const auditModel = require("../src/models/audit.model");
 const userModel = require("../src/models/user.model");
 const { startTestServer, TestClient } = require("./helpers/server");
-const { createReferralThroughApi, seedTestData } = require("./helpers/seed");
+const {
+    createPasswordResetTokenForUser,
+    createReferralThroughApi,
+    seedTestData,
+} = require("./helpers/seed");
 
 const UNKNOWN_OBJECT_ID = "507f1f77bcf86cd799439011";
 
@@ -526,6 +530,104 @@ describe("Admin API routes, scoping, privacy, and audits", () => {
                     `Rule broken: admin response leaked patient field "${sensitive}"`
                 );
             }
+        }
+    });
+
+    it("a successful password reset writes one PASSWORD_RESET_COMPLETED audit entry, a failed reset writes none, and audit failure does not fail the reset", async () => {
+        const countBeforeFail = await auditModel.countDocuments({
+            action: "PASSWORD_RESET_COMPLETED",
+        });
+
+        const failedResetRes = await anonClient.post(
+            "/api/auth/reset-password/nonexistent-reset-token-12345",
+            { password: "NewValidPassword!2026" }
+        );
+        assert.equal(failedResetRes.status, 400);
+
+        const countAfterFail = await auditModel.countDocuments({
+            action: "PASSWORD_RESET_COMPLETED",
+        });
+        assert.equal(
+            countAfterFail,
+            countBeforeFail,
+            "Rule broken: failed password reset wrote a PASSWORD_RESET_COMPLETED audit entry"
+        );
+
+        const targetUser = data.users.nurseA2;
+        const plainToken = await createPasswordResetTokenForUser(
+            targetUser._id
+        );
+        const newPassword = "NewValidPassword!2026";
+
+        const successRes = await anonClient.post(
+            `/api/auth/reset-password/${plainToken}`,
+            { password: newPassword }
+        );
+        assert.equal(
+            successRes.status,
+            200,
+            `Rule broken: valid password reset returned ${successRes.status}`
+        );
+        assert.deepEqual(successRes.body, {
+            message: "Password reset successful. You can now sign in.",
+        });
+
+        const resetAudits = await auditModel
+            .find({
+                action: "PASSWORD_RESET_COMPLETED",
+                targetUser: targetUser._id,
+            })
+            .lean();
+        assert.equal(
+            resetAudits.length,
+            1,
+            `Rule broken: expected 1 PASSWORD_RESET_COMPLETED audit entry, got ${resetAudits.length}`
+        );
+
+        const entry = resetAudits[0];
+        assert.equal(
+            String(entry.user),
+            String(targetUser._id),
+            "Rule broken: PASSWORD_RESET_COMPLETED audit user mismatch"
+        );
+        assert.equal(
+            String(entry.targetUser),
+            String(targetUser._id),
+            "Rule broken: PASSWORD_RESET_COMPLETED audit targetUser mismatch"
+        );
+
+        const raw = JSON.stringify(entry);
+        assert.ok(
+            !raw.includes(plainToken) &&
+                !raw.includes(newPassword) &&
+                !raw.includes("token") &&
+                !raw.includes("password"),
+            "Rule broken: PASSWORD_RESET_COMPLETED audit leaked token or password"
+        );
+
+        // Verify a failed audit write does not fail the password reset response
+        const secondToken = await createPasswordResetTokenForUser(
+            targetUser._id
+        );
+        const originalAuditCreate = auditModel.create;
+        auditModel.create = async () => {
+            throw new Error("Simulated audit failure");
+        };
+        try {
+            const resilientRes = await anonClient.post(
+                `/api/auth/reset-password/${secondToken}`,
+                { password: "AnotherValidPassword!2026" }
+            );
+            assert.equal(
+                resilientRes.status,
+                200,
+                `Rule broken: audit failure broke password reset (${resilientRes.status})`
+            );
+            assert.deepEqual(resilientRes.body, {
+                message: "Password reset successful. You can now sign in.",
+            });
+        } finally {
+            auditModel.create = originalAuditCreate;
         }
     });
 });
