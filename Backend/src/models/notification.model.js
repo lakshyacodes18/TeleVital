@@ -23,6 +23,7 @@ const notificationSchema = new mongoose.Schema(
             enum: [
                 "CONSULTATION_CREATED",
                 "CONSULTATION_ACCEPTED",
+                "CONSULTATION_RELEASED",
                 "CONSULTATION_COMPLETED",
                 "CRITICAL_ALERT"
             ],

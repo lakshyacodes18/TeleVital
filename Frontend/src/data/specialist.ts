@@ -88,6 +88,22 @@ export type AcceptCaseResult =
       notFound?: boolean
     }
 
+export type ReleaseReason =
+  | 'unavailable'
+  | 'outside_expertise'
+  | 'accepted_by_mistake'
+
+export type ReleaseCaseResult =
+  | { ok: true; message: string }
+  | {
+      ok: false
+      message: string
+      unauthorized?: boolean
+      forbidden?: boolean
+      conflict?: boolean
+      notFound?: boolean
+    }
+
 export type CompleteCaseResult =
   | {
       ok: true
@@ -388,6 +404,55 @@ export async function acceptCase(id: string): Promise<AcceptCaseResult> {
         typeof parsed.data.message === 'string' && parsed.data.message
           ? parsed.data.message
           : 'Referral accepted.',
+    }
+  } catch {
+    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+}
+
+// Returns an Accepted case to the Waiting queue with a reason
+export async function releaseCase(
+  id: string,
+  reason: ReleaseReason
+): Promise<ReleaseCaseResult> {
+  try {
+    const response = await fetch(
+      `/api/consultation/${encodeURIComponent(id)}/release`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ reason }),
+      }
+    )
+
+    if (response.status === 401) {
+      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+    }
+
+    const parsed = await parseJsonResponse(response)
+    if (!parsed.ok) {
+      return parsed
+    }
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        forbidden: response.status === 403,
+        conflict: response.status === 409,
+        notFound: response.status === 400 || response.status === 404,
+        message: getErrorMessage(parsed.data),
+      }
+    }
+
+    return {
+      ok: true,
+      message:
+        typeof parsed.data.message === 'string' && parsed.data.message
+          ? parsed.data.message
+          : 'Referral returned to the queue',
     }
   } catch {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.tsx'
 import {
   AdviceForm,
@@ -14,8 +14,16 @@ import { usePageTitle } from '../hooks/usePageTitle.ts'
 import {
   acceptCase,
   getSpecialistCase,
+  releaseCase,
+  type ReleaseReason,
   type SpecialistCaseDetail,
 } from '../data/specialist.ts'
+
+const RELEASE_REASON_OPTIONS: { value: ReleaseReason; label: string }[] = [
+  { value: 'unavailable', label: 'Cannot continue right now' },
+  { value: 'outside_expertise', label: 'Outside my area' },
+  { value: 'accepted_by_mistake', label: 'Accepted by mistake' },
+]
 
 const RED_FLAG_LABELS: Record<string, string> = Object.fromEntries(
   RED_FLAG_OPTIONS.map((option) => [option.id, option.label])
@@ -45,6 +53,7 @@ export default function SpecialistCasePage() {
   // Never expose a patient's name in browser history or tab titles
   usePageTitle('Case review · TeleVital')
   const { id } = useParams()
+  const navigate = useNavigate()
   const { signOut } = useAuth()
 
   const caseId = id?.trim() ?? ''
@@ -54,6 +63,10 @@ export default function SpecialistCasePage() {
   const [isAccepting, setIsAccepting] = useState(false)
   const [acceptError, setAcceptError] = useState('')
   const [adviceStatusMessage, setAdviceStatusMessage] = useState('')
+  const [showReleaseForm, setShowReleaseForm] = useState(false)
+  const [releaseReason, setReleaseReason] = useState<ReleaseReason | ''>('')
+  const [isReleasing, setIsReleasing] = useState(false)
+  const [releaseError, setReleaseError] = useState('')
 
   const headingRef = useRef<HTMLHeadingElement>(null)
   const focusHeadingAfterAcceptRef = useRef(false)
@@ -368,7 +381,127 @@ export default function SpecialistCasePage() {
             </button>
           </div>
         )}
+
+        {caseData.status === 'Accepted' && !showReleaseForm && (
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setReleaseReason('')
+                setReleaseError('')
+                setShowReleaseForm(true)
+              }}
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-ink/25 bg-cream px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
+            >
+              Release back to queue
+            </button>
+          </div>
+        )}
       </div>
+
+      {caseData.status === 'Accepted' && showReleaseForm && (
+        <form
+          onSubmit={async (event: FormEvent) => {
+            event.preventDefault()
+            if (isReleasing) return
+            if (!releaseReason) {
+              setReleaseError('Choose a reason for releasing this referral.')
+              return
+            }
+
+            setIsReleasing(true)
+            setReleaseError('')
+
+            const result = await releaseCase(caseData.id, releaseReason)
+
+            if (!result.ok) {
+              if (result.unauthorized) {
+                await signOut()
+                return
+              }
+              setReleaseError(result.message)
+              setIsReleasing(false)
+              return
+            }
+
+            navigate('/queue')
+          }}
+          className="space-y-4 rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
+        >
+          <fieldset className="space-y-3">
+            <legend className="text-base font-semibold text-ink">
+              Why are you releasing this referral?
+            </legend>
+            <div className="space-y-2">
+              {RELEASE_REASON_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-line bg-cream/60 px-4 py-2.5 text-sm text-ink transition hover:bg-sand/50"
+                >
+                  <input
+                    type="radio"
+                    name="releaseReason"
+                    value={option.value}
+                    checked={releaseReason === option.value}
+                    onChange={() => {
+                      setReleaseReason(option.value)
+                      setReleaseError('')
+                    }}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {releaseError && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="flex items-start gap-2.5 rounded-xl border border-apricot bg-sand/70 px-4 py-3 text-sm text-ink"
+            >
+              <svg
+                className="mt-0.5 h-4 w-4 shrink-0 text-primary-dark"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth="2"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
+                />
+              </svg>
+              <span>{releaseError}</span>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button
+              type="submit"
+              disabled={isReleasing}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isReleasing ? 'Returning…' : 'Confirm release'}
+            </button>
+            <button
+              type="button"
+              disabled={isReleasing}
+              onClick={() => {
+                setShowReleaseForm(false)
+                setReleaseReason('')
+                setReleaseError('')
+              }}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-ink/25 bg-cream px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       {isWaiting && (
         <p className="rounded-xl border border-line bg-sand/50 px-4 py-3 text-sm text-ink">

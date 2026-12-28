@@ -32,6 +32,7 @@ const auditSchema = new mongoose.Schema(
                 "PATIENT_SEARCHED",
                 "CONSULTATION_CREATED",
                 "CONSULTATION_ACCEPTED",
+                "CONSULTATION_RELEASED",
                 "CONSULTATION_COMPLETED",
                 "CONSULTATION_CANCELLED",
                 "FOLLOWUP_RECORDED",

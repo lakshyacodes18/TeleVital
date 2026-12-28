@@ -153,11 +153,20 @@ export default function QueuePage() {
     async (event: NewReferralEvent) => {
       setLiveAnnouncement(`A new ${event.priority} referral arrived`)
 
-      const waitingRes = await listWaiting()
-      if (!waitingRes.ok) {
-        if (waitingRes.unauthorized) {
-          await signOut()
-        }
+      const [waitingRes, activeRes] = await Promise.all([
+        listWaiting(),
+        listMyActive(),
+      ])
+
+      if (
+        (!waitingRes.ok && waitingRes.unauthorized) ||
+        (!activeRes.ok && activeRes.unauthorized)
+      ) {
+        await signOut()
+        return
+      }
+
+      if (!waitingRes.ok && !activeRes.ok) {
         return
       }
 
@@ -165,7 +174,8 @@ export default function QueuePage() {
         prev
           ? {
               ...prev,
-              waiting: waitingRes.items,
+              waiting: waitingRes.ok ? waitingRes.items : prev.waiting,
+              active: activeRes.ok ? activeRes.items : prev.active,
               lastLoadedAtMs: Date.now(),
             }
           : prev

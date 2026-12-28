@@ -479,7 +479,10 @@ async function completeConsultation(req, res) {
                 });
             }
 
-            if (consultationExists.doctor?.toString() !== req.user._id.toString()) {
+            if (
+                consultationExists.doctor &&
+                consultationExists.doctor.toString() !== req.user._id.toString()
+            ) {
                 return res.status(403).json({
                     message: "You are not authorized to complete this consultation."
                 });
@@ -954,10 +957,124 @@ async function recordFollowUp(req, res) {
 }
 
 
+const VALID_RELEASE_REASONS = [
+    "unavailable",
+    "outside_expertise",
+    "accepted_by_mistake",
+];
+
+async function releaseConsultation(req, res) {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                message: "Invalid referral id",
+            });
+        }
+
+        const { reason } = req.body || {};
+        if (
+            typeof reason !== "string" ||
+            !VALID_RELEASE_REASONS.includes(reason)
+        ) {
+            return res.status(400).json({
+                message: "Choose a reason for releasing this referral",
+            });
+        }
+
+        // Atomically return an Accepted case to Waiting only if the caller is the accepting doctor
+        const consultation = await consultationModel.findOneAndUpdate(
+            {
+                _id: id,
+                doctor: req.user._id,
+                status: "Accepted",
+                isActive: true,
+            },
+            {
+                $set: {
+                    doctor: null,
+                    assignedAt: null,
+                    startedAt: null,
+                    status: "Waiting",
+                },
+            },
+            {
+                returnDocument: "after",
+            }
+        );
+
+        if (!consultation) {
+            const consultationExists = await consultationModel
+                .findById(id)
+                .select("doctor status isActive")
+                .lean();
+
+            if (!consultationExists) {
+                return res.status(404).json({
+                    message: "Referral not found",
+                });
+            }
+
+            if (
+                consultationExists.doctor &&
+                consultationExists.doctor.toString() !== req.user._id.toString()
+            ) {
+                return res.status(403).json({
+                    message:
+                        "Only the specialist who accepted this referral can release it",
+                });
+            }
+
+            return res.status(409).json({
+                message: "This referral can no longer be released",
+            });
+        }
+
+        await createAuditLog({
+            user: req.user._id,
+            patient: consultation.patient,
+            consultation: consultation._id,
+            action: "CONSULTATION_RELEASED",
+            description: "Doctor released referral back to queue",
+            metadata: { reason },
+        });
+
+        try {
+            await notificationService.createNotification({
+                recipient: consultation.paramedic,
+                sender: req.user._id,
+                consultation: consultation._id,
+                type: "CONSULTATION_RELEASED",
+                message: "A specialist returned a referral to the queue",
+            });
+        } catch (err) {
+            console.error("Notification creation failed:", err.message);
+        }
+
+        try {
+            getIO().to("doctors").emit("newReferral", {
+                id: consultation._id,
+                priority: consultation.priority,
+                createdAt: consultation.createdAt,
+            });
+        } catch (socketErr) {
+            console.error("newReferral socket emit failed:", socketErr.message);
+        }
+
+        return res.status(200).json({
+            message: "Referral returned to the queue",
+        });
+    } catch (err) {
+        return handleReferralError(res, "releaseConsultation", err);
+    }
+}
+
 module.exports = {
     createConsultation,
     getWaitingConsultations,
     acceptConsultation,
+    releaseConsultation,
     cancelConsultation,
     getConsultationById,
     completeConsultation,

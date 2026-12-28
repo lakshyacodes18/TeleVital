@@ -15,6 +15,7 @@ router.get('/my-created',protect,authorizeRoles("paramedic"),consultationControl
 router.get('/follow-ups',protect,authorizeRoles("paramedic"),consultationController.getFollowUps)
 
 router.patch('/:id/accept',protect,authorizeRoles("doctor"),consultationController.acceptConsultation)
+router.patch('/:id/release',protect,authorizeRoles("doctor"),consultationController.releaseConsultation)
 router.patch('/:id/cancel',protect,authorizeRoles("paramedic"),consultationController.cancelConsultation)
 router.patch('/:id/follow-up',protect,authorizeRoles("paramedic"),consultationController.recordFollowUp)
 router.get('/:id',protect, authorizeRoles("doctor","paramedic"),consultationController.getConsultationById)

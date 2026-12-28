@@ -8,6 +8,8 @@ function getAlertTitle(notification: AppNotification): string {
   switch (notification.type) {
     case 'CONSULTATION_ACCEPTED':
       return 'A specialist accepted a case'
+    case 'CONSULTATION_RELEASED':
+      return 'A specialist returned a referral to the queue'
     case 'CONSULTATION_COMPLETED':
       return 'A specialist sent advice'
     case 'CONSULTATION_CREATED':
