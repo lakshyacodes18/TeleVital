@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useAlerts } from '../alerts/AlertsContext.tsx'
 import { useAuth } from '../auth/AuthContext.tsx'
 import { UrgencyBadge } from '../components/app/UrgencyBadge.tsx'
 import { getCaseStatusLabel } from '../data/caseStatus.ts'
@@ -37,6 +38,7 @@ export default function CaseDetailPage() {
   usePageTitle('Case · TeleVital')
   const { id } = useParams()
   const { signOut } = useAuth()
+  const { list: alertsList } = useAlerts()
 
   const caseId = id?.trim() ?? ''
   const [retryTick, setRetryTick] = useState(0)
@@ -46,6 +48,70 @@ export default function CaseDetailPage() {
   const [isCancelling, setIsCancelling] = useState(false)
   const [cancelError, setCancelError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
+
+  const isMountedRef = useRef(true)
+  const activeCaseIdRef = useRef(caseId)
+  const retryTickRef = useRef(retryTick)
+  const quietRequestIdRef = useRef(0)
+  const seenAlertIdsRef = useRef<Set<string> | null>(null)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    activeCaseIdRef.current = caseId
+    seenAlertIdsRef.current = null
+  }, [caseId])
+
+  useEffect(() => {
+    retryTickRef.current = retryTick
+  }, [retryTick])
+
+  const reloadCaseQuietly = useCallback(
+    async (targetCaseId: string) => {
+      if (!targetCaseId) return
+      const requestId = ++quietRequestIdRef.current
+
+      const result = await getReferral(targetCaseId)
+      if (
+        !isMountedRef.current ||
+        activeCaseIdRef.current !== targetCaseId ||
+        quietRequestIdRef.current !== requestId
+      ) {
+        return
+      }
+
+      if (!result.ok) {
+        if (result.unauthorized) {
+          await signOut()
+          return
+        }
+        if (result.notFound) {
+          setFetchState({
+            id: targetCaseId,
+            tick: retryTickRef.current,
+            referral: null,
+            notFound: true,
+            error: result.message,
+          })
+        }
+        return
+      }
+
+      setFetchState({
+        id: targetCaseId,
+        tick: retryTickRef.current,
+        referral: result.referral,
+        notFound: false,
+        error: '',
+      })
+    },
+    [signOut]
+  )
 
   useEffect(() => {
     if (!caseId) return
@@ -84,6 +150,30 @@ export default function CaseDetailPage() {
     }
   }, [caseId, retryTick, signOut])
 
+  // Quietly refresh this case when a new live alert arrives for it
+  useEffect(() => {
+    if (!caseId) return
+
+    if (seenAlertIdsRef.current === null) {
+      seenAlertIdsRef.current = new Set(alertsList.map((item) => item._id))
+      return
+    }
+
+    let hasNewAlertForCase = false
+    for (const item of alertsList) {
+      if (!seenAlertIdsRef.current.has(item._id)) {
+        seenAlertIdsRef.current.add(item._id)
+        if (item.consultationId === caseId) {
+          hasNewAlertForCase = true
+        }
+      }
+    }
+
+    if (hasNewAlertForCase) {
+      void reloadCaseQuietly(caseId)
+    }
+  }, [alertsList, caseId, reloadCaseQuietly])
+
   const isLoading =
     Boolean(caseId) &&
     (fetchState === null ||
@@ -109,16 +199,16 @@ export default function CaseDetailPage() {
       }
       setShowCancelConfirm(false)
       setCancelError(result.message)
-      if (result.notFound) {
-        // Refresh so the page reflects that a specialist already took the case
-        setRetryTick((t) => t + 1)
+      if (result.notFound || result.conflict) {
+        // Quietly reload so the page updates its status while keeping cancelError visible
+        void reloadCaseQuietly(referral._id)
       }
       return
     }
 
     setShowCancelConfirm(false)
     setStatusMessage('Referral cancelled')
-    setRetryTick((t) => t + 1)
+    void reloadCaseQuietly(referral._id)
   }
 
   const backLink = (

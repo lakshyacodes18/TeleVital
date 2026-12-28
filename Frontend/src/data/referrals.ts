@@ -131,6 +131,7 @@ export type CancelReferralResult =
       message: string
       unauthorized?: boolean
       notFound?: boolean
+      conflict?: boolean
     }
 
 const NETWORK_ERROR_MESSAGE =
@@ -340,7 +341,11 @@ export async function cancelReferral(
     }
 
     if (!response.ok) {
-      return { ok: false, message: mapServerErrorMessage(parsed.data.message) }
+      return {
+        ok: false,
+        conflict: response.status === 409,
+        message: mapServerErrorMessage(parsed.data.message),
+      }
     }
 
     const message =

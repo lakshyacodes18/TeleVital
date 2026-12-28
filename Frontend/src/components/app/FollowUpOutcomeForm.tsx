@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext.tsx'
+import { useUnsavedWarning } from '../../hooks/useUnsavedWarning.ts'
 import {
   FOLLOW_UP_OPTIONS,
   type FollowUpResult,
@@ -55,6 +56,9 @@ export function FollowUpOutcomeForm({
   const [serverError, setServerError] = useState('')
   const [showConfirm, setShowConfirm] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+
+  const isDirty = resultChoice !== '' || note !== ''
+  useUnsavedWarning(isDirty)
 
   const confirmRegionRef = useRef<HTMLDivElement>(null)
 

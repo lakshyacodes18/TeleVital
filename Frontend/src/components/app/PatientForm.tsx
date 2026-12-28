@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
+import { useUnsavedWarning } from '../../hooks/useUnsavedWarning.ts'
 import {
   createPatient,
   updatePatient,
@@ -88,6 +89,30 @@ export function PatientForm({
   const [serverError, setServerError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [createdPatient, setCreatedPatient] = useState<Patient | null>(null)
+
+  const isDirty = isEditMode
+    ? Boolean(initialValues) &&
+      (name !== (initialValues?.name ?? '') ||
+        age !== (initialValues !== undefined ? String(initialValues.age) : '') ||
+        gender !== (initialValues?.gender ?? '') ||
+        phone !== (initialValues?.phone ?? '') ||
+        address !== (initialValues?.address ?? '') ||
+        bloodGroup !== (initialValues?.bloodGroup ?? '') ||
+        medicalHistory !== (initialValues?.medicalHistory ?? '') ||
+        abhaNumber !== (initialValues?.abhaNumber ?? ''))
+    : !createdPatient &&
+      (name !== '' ||
+        age !== '' ||
+        gender !== '' ||
+        phone !== '' ||
+        address !== '' ||
+        bloodGroup !== '' ||
+        medicalHistory !== '' ||
+        abhaNumber !== '' ||
+        consentGiven !== false ||
+        consentBasis !== '')
+
+  useUnsavedWarning(isDirty)
 
   const clearFieldError = (field: keyof FieldErrors) => {
     if (errors[field]) {

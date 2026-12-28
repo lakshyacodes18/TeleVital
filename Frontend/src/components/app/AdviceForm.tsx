@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../auth/AuthContext.tsx'
+import { useUnsavedWarning } from '../../hooks/useUnsavedWarning.ts'
 import type { ReferralFollowUp } from '../../data/referrals.ts'
 import {
   completeCase,
@@ -111,6 +112,16 @@ export function AdviceForm({ caseId, onCompleted }: AdviceFormProps) {
   const [serverError, setServerError] = useState('')
   const [showConfirm, setShowConfirm] = useState(false)
   const [isSending, setIsSending] = useState(false)
+
+  const isDirty =
+    diagnosis !== '' ||
+    prescription !== '' ||
+    doctorNotes !== '' ||
+    askFollowUp ||
+    followUpDueDate !== '' ||
+    followUpInstruction !== ''
+
+  useUnsavedWarning(isDirty)
 
   const minFollowUpDate = todayLocal()
   const maxFollowUpDate = addDaysLocal(90)

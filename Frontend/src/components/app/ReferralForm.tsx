@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.tsx'
+import { useUnsavedWarning } from '../../hooks/useUnsavedWarning.ts'
 import { getPatient, type Patient } from '../../data/patients.ts'
 import {
   VITAL_FIELDS,
@@ -101,6 +102,17 @@ export function ReferralForm({
   const [isSending, setIsSending] = useState(false)
   const [serverError, setServerError] = useState('')
   const [sentSummary, setSentSummary] = useState<SentSummary | null>(null)
+
+  const hasVitalInput = Object.values(vitalInputs).some((v) => v !== '')
+  const isDirty =
+    !sentSummary &&
+    (chosenPatientId !== initialPatientId ||
+      symptoms !== '' ||
+      redFlags.length > 0 ||
+      hasVitalInput ||
+      priority !== '')
+
+  useUnsavedWarning(isDirty)
 
   const activePatientId = chosenPatientId.trim()
 
