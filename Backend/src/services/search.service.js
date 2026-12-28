@@ -48,7 +48,11 @@ async function globalSearch(query, user) {
         };
 
     } catch (err) {
-        console.error("Search Service Error:", err);
+        console.error(
+            "Search Service Error:",
+            err && err.name ? err.name : "Error",
+            err && err.code ? err.code : ""
+        );
         throw err;
     }
 

@@ -27,12 +27,12 @@ function initializeSocket(server) {
         }
 
         console.log(
-            `User ${socket.user.name} connected with socket ${socket.id}`
+            `Socket connected: user ${userId}, socket ${socket.id}`
         );
 
         socket.on("disconnect", () => {
             console.log(
-              `User ${socket.user.name} disconnected`
+              `Socket disconnected: user ${userId}`
             );
         });
     });
