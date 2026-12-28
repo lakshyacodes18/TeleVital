@@ -100,18 +100,10 @@ async function updateUserStatus(req, res) {
             }
         }
 
-        const updateFields = isActive
-            ? { $set: { isActive: true } }
-            : {
-                  $set: {
-                      isActive: false,
-                      resetPasswordToken: null,
-                      resetPasswordExpire: null,
-                  },
-              };
+        const updateFields = { $set: { isActive } };
 
         // Guard role filter directly on the atomic update as defense in depth
-        const updatedUser = await userModel
+        let updatedUser = await userModel
             .findOneAndUpdate(
                 { _id: id, role: { $ne: "admin" } },
                 updateFields,
@@ -124,7 +116,39 @@ async function updateUserStatus(req, res) {
             return res.status(404).json({ message: "User not found" });
         }
 
+        if (isActive === false && target.role === "doctor") {
+            const acceptedAfterDeactivate = await consultationModel.exists({
+                doctor: target._id,
+                status: "Accepted",
+                isActive: true,
+            });
+            if (acceptedAfterDeactivate) {
+                await userModel.findOneAndUpdate(
+                    { _id: id, role: { $ne: "admin" } },
+                    { $set: { isActive: target.isActive !== false } }
+                );
+                return res.status(409).json({
+                    message:
+                        "This doctor has accepted cases that are not finished. They must be completed first.",
+                });
+            }
+        }
+
         if (!isActive) {
+            updatedUser = await userModel
+                .findOneAndUpdate(
+                    { _id: id, role: { $ne: "admin" } },
+                    {
+                        $set: {
+                            resetPasswordToken: null,
+                            resetPasswordExpire: null,
+                        },
+                    },
+                    { returnDocument: "after" }
+                )
+                .select("name email role hospital phone isActive createdAt")
+                .lean();
+
             try {
                 disconnectUser(id);
             } catch (socketErr) {

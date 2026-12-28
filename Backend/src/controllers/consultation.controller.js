@@ -296,6 +296,45 @@ async function acceptConsultation(req, res) {
             });
         }
 
+        // Re-check doctor isActive after atomic accept to close the accept-vs-deactivate race
+        const currentDoctor = await userModel
+            .findById(req.user._id)
+            .select("isActive")
+            .lean();
+
+        if (!currentDoctor || currentDoctor.isActive === false) {
+            try {
+                await consultationModel.findOneAndUpdate(
+                    {
+                        _id: consultation._id,
+                        doctor: req.user._id,
+                        status: "Accepted",
+                        isActive: true,
+                    },
+                    {
+                        $set: {
+                            doctor: null,
+                            assignedAt: null,
+                            startedAt: null,
+                            status: "Waiting",
+                        },
+                    }
+                );
+            } catch (revertErr) {
+                console.error(
+                    "acceptConsultation revert failed:",
+                    revertErr && revertErr.name ? revertErr.name : "Error"
+                );
+                return res.status(500).json({
+                    message: "Something went wrong. Please try again.",
+                });
+            }
+
+            return res.status(403).json({
+                message: "This account is no longer active",
+            });
+        }
+
         await createAuditLog({
             user: req.user._id,
             patient: consultation.patient._id,
