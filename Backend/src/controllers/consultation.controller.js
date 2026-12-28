@@ -355,6 +355,14 @@ async function acceptConsultation(req, res) {
         console.error("Notification creation failed:", err.message);
     }
 
+        try {
+            getIO().to("doctors").emit("queueUpdated", {
+                id: consultation._id,
+            });
+        } catch (socketErr) {
+            console.error("queueUpdated socket emit failed:", socketErr.message);
+        }
+
         return res.status(200).json({
             message: "Consultation accepted successfully",
             consultation
@@ -734,6 +742,14 @@ async function cancelConsultation(req, res) {
             action: "CONSULTATION_CANCELLED",
             description: "Referral cancelled while waiting"
         });
+
+        try {
+            getIO().to("doctors").emit("queueUpdated", {
+                id: consultation._id,
+            });
+        } catch (socketErr) {
+            console.error("queueUpdated socket emit failed:", socketErr.message);
+        }
 
         return res.status(200).json({
             message: "Referral cancelled."

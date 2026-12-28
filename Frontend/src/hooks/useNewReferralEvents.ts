@@ -9,11 +9,16 @@ export type NewReferralEvent = {
   createdAt: string
 }
 
+export type QueueUpdatedEvent = {
+  id: string
+}
+
 export type NewReferralConnectionStatus = 'live' | 'offline'
 
 // Keeps socket connection and live event subscription out of page components so pages stay easy to read
 export function useNewReferralEvents(
-  onNewReferral: (event: NewReferralEvent) => void
+  onNewReferral: (event: NewReferralEvent) => void,
+  onQueueUpdated?: (event: QueueUpdatedEvent) => void
 ): { connectionStatus: NewReferralConnectionStatus } {
   const { user, status } = useAuth()
   const isDoctor = status === 'signedIn' && user?.role === 'doctor'
@@ -26,6 +31,11 @@ export function useNewReferralEvents(
   useEffect(() => {
     onNewReferralRef.current = onNewReferral
   }, [onNewReferral])
+
+  const onQueueUpdatedRef = useRef(onQueueUpdated)
+  useEffect(() => {
+    onQueueUpdatedRef.current = onQueueUpdated
+  }, [onQueueUpdated])
 
   useEffect(() => {
     if (!isDoctor) {
@@ -77,8 +87,23 @@ export function useNewReferralEvents(
       }
     })
 
+    socket.on('queueUpdated', (payload: unknown) => {
+      if (isCancelled || typeof payload !== 'object' || payload === null) {
+        return
+      }
+
+      const raw = payload as Record<string, unknown>
+      if (typeof raw.id === 'string') {
+        onQueueUpdatedRef.current?.({
+          id: raw.id,
+        })
+      }
+    })
+
     return () => {
       isCancelled = true
+      socket.off('newReferral')
+      socket.off('queueUpdated')
       socket.disconnect()
     }
   }, [isDoctor])

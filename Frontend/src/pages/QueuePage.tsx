@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.tsx'
 import { UrgencyBadge } from '../components/app/UrgencyBadge.tsx'
@@ -97,6 +97,16 @@ export default function QueuePage() {
   const [fetchState, setFetchState] = useState<QueueFetchState | null>(null)
   const [liveAnnouncement, setLiveAnnouncement] = useState('')
 
+  const isMountedRef = useRef(true)
+  const quietRefreshIdRef = useRef(0)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+
   useEffect(() => {
     let isCancelled = false
 
@@ -184,7 +194,45 @@ export default function QueuePage() {
     [signOut]
   )
 
-  const { connectionStatus } = useNewReferralEvents(handleNewReferral)
+  const handleQueueUpdated = useCallback(async () => {
+    const requestId = ++quietRefreshIdRef.current
+    const [waitingRes, activeRes] = await Promise.all([
+      listWaiting(),
+      listMyActive(),
+    ])
+
+    if (!isMountedRef.current || quietRefreshIdRef.current !== requestId) {
+      return
+    }
+
+    if (
+      (!waitingRes.ok && waitingRes.unauthorized) ||
+      (!activeRes.ok && activeRes.unauthorized)
+    ) {
+      await signOut()
+      return
+    }
+
+    if (!waitingRes.ok && !activeRes.ok) {
+      return
+    }
+
+    setFetchState((prev) =>
+      prev
+        ? {
+            ...prev,
+            waiting: waitingRes.ok ? waitingRes.items : prev.waiting,
+            active: activeRes.ok ? activeRes.items : prev.active,
+            lastLoadedAtMs: Date.now(),
+          }
+        : prev
+    )
+  }, [signOut])
+
+  const { connectionStatus } = useNewReferralEvents(
+    handleNewReferral,
+    handleQueueUpdated
+  )
 
   const isLoading = fetchState === null || fetchState.tick !== refreshTick
   const errorMessage = !isLoading ? (fetchState?.error ?? '') : ''
