@@ -1,6 +1,7 @@
 import type { CaseStatus } from './caseStatus.ts'
 import type { FollowUpResult } from './followUpOptions.ts'
 import type { ReferralPriority, VitalKey } from './referralOptions.ts'
+import { NETWORK_ERROR_MESSAGE, requestJson } from './request.ts'
 
 export type FollowUpOutcome = {
   result: FollowUpResult
@@ -134,9 +135,6 @@ export type CancelReferralResult =
       conflict?: boolean
     }
 
-const NETWORK_ERROR_MESSAGE =
-  "Can't reach the server. Check your connection and try again."
-
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please log in again.'
 
 const ACTIVE_REFERRAL_BACKEND_MESSAGE =
@@ -147,25 +145,6 @@ const ACTIVE_REFERRAL_FRIENDLY_MESSAGE =
 
 const CANCEL_CONFLICT_MESSAGE =
   'This referral can no longer be cancelled, it may already be taken by a specialist.'
-
-type ParsedResponse =
-  | { ok: true; data: Record<string, unknown> }
-  | { ok: false; message: string }
-
-async function parseJsonResponse(response: Response): Promise<ParsedResponse> {
-  let data: unknown = null
-  try {
-    data = await response.json()
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
-  }
-
-  if (typeof data !== 'object' || data === null) {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
-  }
-
-  return { ok: true, data: data as Record<string, unknown> }
-}
 
 function mapServerErrorMessage(rawMessage: unknown): string {
   if (typeof rawMessage !== 'string' || !rawMessage) {
@@ -183,84 +162,74 @@ function mapServerErrorMessage(rawMessage: unknown): string {
 export async function createReferral(
   input: NewReferralInput
 ): Promise<CreateReferralResult> {
-  try {
-    const response = await fetch('/api/consultation', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify({
-        patient: input.patient,
-        symptoms: input.symptoms,
-        priority: input.priority,
-        redFlags: input.redFlags,
-        vitals: input.vitals,
-      }),
-    })
+  const res = await requestJson('/api/consultation', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({
+      patient: input.patient,
+      symptoms: input.symptoms,
+      priority: input.priority,
+      redFlags: input.redFlags,
+      vitals: input.vitals,
+    }),
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
-    }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
 
-    if (!response.ok) {
-      return { ok: false, message: mapServerErrorMessage(parsed.data.message) }
-    }
+  if (res.status < 200 || res.status >= 300) {
+    return { ok: false, message: mapServerErrorMessage(res.data.message) }
+  }
 
-    const consultation = parsed.data.consultation
-    if (typeof consultation !== 'object' || consultation === null) {
-      return { ok: false, message: NETWORK_ERROR_MESSAGE }
-    }
-
-    const message =
-      typeof parsed.data.message === 'string' && parsed.data.message
-        ? parsed.data.message
-        : 'Consultation created successfully'
-
-    return {
-      ok: true,
-      referral: consultation as CreatedReferral,
-      message,
-    }
-  } catch {
+  const consultation = res.data.consultation
+  if (typeof consultation !== 'object' || consultation === null) {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+
+  const message =
+    typeof res.data.message === 'string' && res.data.message
+      ? res.data.message
+      : 'Consultation created successfully'
+
+  return {
+    ok: true,
+    referral: consultation as CreatedReferral,
+    message,
   }
 }
 
 // Lists all referrals belonging to the health worker's hospital
 export async function listMyReferrals(): Promise<ListReferralsResult> {
-  try {
-    const response = await fetch('/api/consultation/my-created', {
-      method: 'GET',
-      credentials: 'include',
-    })
+  const res = await requestJson('/api/consultation/my-created', {
+    method: 'GET',
+    credentials: 'include',
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
-    }
-
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return { ok: false, message: mapServerErrorMessage(parsed.data.message) }
-    }
-
-    const referrals = Array.isArray(parsed.data.consultations)
-      ? (parsed.data.consultations as ReferralRecord[])
-      : []
-
-    return { ok: true, referrals }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return { ok: false, message: mapServerErrorMessage(res.data.message) }
+  }
+
+  const referrals = Array.isArray(res.data.consultations)
+    ? (res.data.consultations as ReferralRecord[])
+    : []
+
+  return { ok: true, referrals }
 }
 
 // Fetches one case by ID; malformed IDs are treated as not found to match the backend's ObjectId guard
@@ -269,125 +238,107 @@ export async function getReferral(id: string): Promise<ReferralDetailResult> {
     return { ok: false, notFound: true, message: "We can't find this case." }
   }
 
-  try {
-    const response = await fetch(
-      `/api/consultation/${encodeURIComponent(id)}`,
-      {
-        method: 'GET',
-        credentials: 'include',
-      }
-    )
+  const res = await requestJson(`/api/consultation/${encodeURIComponent(id)}`, {
+    method: 'GET',
+    credentials: 'include',
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status === 404 || res.status === 403) {
+    return {
+      ok: false,
+      notFound: true,
+      message: "We can't find this case.",
     }
+  }
 
-    if (response.status === 404 || response.status === 403) {
-      return {
-        ok: false,
-        notFound: true,
-        message: "We can't find this case.",
-      }
-    }
+  if (res.status < 200 || res.status >= 300) {
+    return { ok: false, message: mapServerErrorMessage(res.data.message) }
+  }
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return { ok: false, message: mapServerErrorMessage(parsed.data.message) }
-    }
-
-    const consultation = parsed.data.consultation
-    if (typeof consultation !== 'object' || consultation === null) {
-      return { ok: false, message: NETWORK_ERROR_MESSAGE }
-    }
-
-    return { ok: true, referral: consultation as ReferralRecord }
-  } catch {
+  const consultation = res.data.consultation
+  if (typeof consultation !== 'object' || consultation === null) {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }
   }
+
+  return { ok: true, referral: consultation as ReferralRecord }
 }
 
 // Atomically cancels a Waiting referral; 404 means it was already accepted or no longer cancellable
 export async function cancelReferral(
   id: string
 ): Promise<CancelReferralResult> {
-  try {
-    const response = await fetch(
-      `/api/consultation/${encodeURIComponent(id)}/cancel`,
-      {
-        method: 'PATCH',
-        credentials: 'include',
-      }
-    )
-
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  const res = await requestJson(
+    `/api/consultation/${encodeURIComponent(id)}/cancel`,
+    {
+      method: 'PATCH',
+      credentials: 'include',
     }
+  )
 
-    if (response.status === 404) {
-      return {
-        ok: false,
-        notFound: true,
-        message: CANCEL_CONFLICT_MESSAGE,
-      }
-    }
-
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return {
-        ok: false,
-        conflict: response.status === 409,
-        message: mapServerErrorMessage(parsed.data.message),
-      }
-    }
-
-    const message =
-      typeof parsed.data.message === 'string' && parsed.data.message
-        ? parsed.data.message
-        : 'Referral cancelled.'
-
-    return { ok: true, message }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status === 404) {
+    return {
+      ok: false,
+      notFound: true,
+      message: CANCEL_CONFLICT_MESSAGE,
+    }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return {
+      ok: false,
+      conflict: res.status === 409,
+      message: mapServerErrorMessage(res.data.message),
+    }
+  }
+
+  const message =
+    typeof res.data.message === 'string' && res.data.message
+      ? res.data.message
+      : 'Referral cancelled.'
+
+  return { ok: true, message }
 }
 
 // Fetches hospital follow-ups ordered Open (dueDate asc) then Done (newest first) by the backend
 export async function listFollowUps(): Promise<ListFollowUpsResult> {
-  try {
-    const response = await fetch('/api/consultation/follow-ups', {
-      method: 'GET',
-      credentials: 'include',
-    })
+  const res = await requestJson('/api/consultation/follow-ups', {
+    method: 'GET',
+    credentials: 'include',
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
-    }
-
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return { ok: false, message: mapServerErrorMessage(parsed.data.message) }
-    }
-
-    const followUps = Array.isArray(parsed.data.followUps)
-      ? (parsed.data.followUps as FollowUpItem[])
-      : []
-
-    return { ok: true, followUps }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return { ok: false, message: mapServerErrorMessage(res.data.message) }
+  }
+
+  const followUps = Array.isArray(res.data.followUps)
+    ? (res.data.followUps as FollowUpItem[])
+    : []
+
+  return { ok: true, followUps }
 }
 
 // Records a health worker's follow-up check outcome; 404 means already recorded
@@ -395,50 +346,45 @@ export async function recordFollowUp(
   id: string,
   input: { result: FollowUpResult; note: string }
 ): Promise<RecordFollowUpResult> {
-  try {
-    const response = await fetch(
-      `/api/consultation/${encodeURIComponent(id)}/follow-up`,
-      {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          result: input.result,
-          note: input.note,
-        }),
-      }
-    )
-
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  const res = await requestJson(
+    `/api/consultation/${encodeURIComponent(id)}/follow-up`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        result: input.result,
+        note: input.note,
+      }),
     }
+  )
 
-    if (response.status === 404) {
-      return {
-        ok: false,
-        notFound: true,
-        message: 'This follow-up has already been recorded.',
-      }
-    }
-
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return { ok: false, message: mapServerErrorMessage(parsed.data.message) }
-    }
-
-    const message =
-      typeof parsed.data.message === 'string' && parsed.data.message
-        ? parsed.data.message
-        : 'Follow-up recorded.'
-
-    return { ok: true, message }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status === 404) {
+    return {
+      ok: false,
+      notFound: true,
+      message: 'This follow-up has already been recorded.',
+    }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return { ok: false, message: mapServerErrorMessage(res.data.message) }
+  }
+
+  const message =
+    typeof res.data.message === 'string' && res.data.message
+      ? res.data.message
+      : 'Follow-up recorded.'
+
+  return { ok: true, message }
 }

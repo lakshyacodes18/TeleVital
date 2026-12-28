@@ -6,6 +6,7 @@ import type {
   ReferralPatientSummary,
   ReferralVitals,
 } from './referrals.ts'
+import { NETWORK_ERROR_MESSAGE, requestJson } from './request.ts'
 
 export type SpecialistFollowUpInput = {
   dueDate: string
@@ -123,29 +124,7 @@ export type CompleteCaseResult =
       notFound?: boolean
     }
 
-const NETWORK_ERROR_MESSAGE =
-  "Can't reach the server. Check your connection and try again."
-
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please log in again.'
-
-type ParsedResponse =
-  | { ok: true; data: Record<string, unknown> }
-  | { ok: false; message: string }
-
-async function parseJsonResponse(response: Response): Promise<ParsedResponse> {
-  let data: unknown = null
-  try {
-    data = await response.json()
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
-  }
-
-  if (typeof data !== 'object' || data === null) {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
-  }
-
-  return { ok: true, data: data as Record<string, unknown> }
-}
 
 function getErrorMessage(data: Record<string, unknown>): string {
   return typeof data.message === 'string' && data.message
@@ -269,35 +248,30 @@ async function fetchQueueList(
   listKey: string,
   fallbackStatus: CaseStatus
 ): Promise<SpecialistQueueResult> {
-  try {
-    const response = await fetch(url, {
-      method: 'GET',
-      credentials: 'include',
-    })
+  const res = await requestJson(url, {
+    method: 'GET',
+    credentials: 'include',
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
-    }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
 
-    if (!response.ok) {
-      return { ok: false, message: getErrorMessage(parsed.data) }
-    }
+  if (res.status < 200 || res.status >= 300) {
+    return { ok: false, message: getErrorMessage(res.data) }
+  }
 
-    const rawItems = Array.isArray(parsed.data[listKey])
-      ? (parsed.data[listKey] as Record<string, unknown>[])
-      : []
+  const rawItems = Array.isArray(res.data[listKey])
+    ? (res.data[listKey] as Record<string, unknown>[])
+    : []
 
-    return {
-      ok: true,
-      items: rawItems.map((item) => normalizeQueueItem(item, fallbackStatus)),
-    }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  return {
+    ok: true,
+    items: rawItems.map((item) => normalizeQueueItem(item, fallbackStatus)),
   }
 }
 
@@ -326,87 +300,74 @@ export function listMyCompleted(): Promise<SpecialistQueueResult> {
 export async function getSpecialistCase(
   id: string
 ): Promise<SpecialistCaseResult> {
-  try {
-    const response = await fetch(
-      `/api/consultation/${encodeURIComponent(id)}`,
-      {
-        method: 'GET',
-        credentials: 'include',
-      }
-    )
+  const res = await requestJson(`/api/consultation/${encodeURIComponent(id)}`, {
+    method: 'GET',
+    credentials: 'include',
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
-    }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        forbidden: response.status === 403,
-        notFound: response.status === 400 || response.status === 404,
-        message: getErrorMessage(parsed.data),
-      }
-    }
-
-    const rawConsultation = parsed.data.consultation
-    if (typeof rawConsultation !== 'object' || rawConsultation === null) {
-      return { ok: false, message: NETWORK_ERROR_MESSAGE }
-    }
-
+  if (res.status < 200 || res.status >= 300) {
     return {
-      ok: true,
-      consultation: normalizeCaseDetail(
-        rawConsultation as Record<string, unknown>
-      ),
+      ok: false,
+      forbidden: res.status === 403,
+      notFound: res.status === 400 || res.status === 404,
+      message: getErrorMessage(res.data),
     }
-  } catch {
+  }
+
+  const rawConsultation = res.data.consultation
+  if (typeof rawConsultation !== 'object' || rawConsultation === null) {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+
+  return {
+    ok: true,
+    consultation: normalizeCaseDetail(
+      rawConsultation as Record<string, unknown>
+    ),
   }
 }
 
 // Atomically claims a waiting referral; 409 means another specialist took it first
 export async function acceptCase(id: string): Promise<AcceptCaseResult> {
-  try {
-    const response = await fetch(
-      `/api/consultation/${encodeURIComponent(id)}/accept`,
-      {
-        method: 'PATCH',
-        credentials: 'include',
-      }
-    )
-
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  const res = await requestJson(
+    `/api/consultation/${encodeURIComponent(id)}/accept`,
+    {
+      method: 'PATCH',
+      credentials: 'include',
     }
+  )
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        conflict: response.status === 409,
-        notFound: response.status === 400 || response.status === 404,
-        message: getErrorMessage(parsed.data),
-      }
-    }
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
 
+  if (res.status < 200 || res.status >= 300) {
     return {
-      ok: true,
-      message:
-        typeof parsed.data.message === 'string' && parsed.data.message
-          ? parsed.data.message
-          : 'Referral accepted.',
+      ok: false,
+      conflict: res.status === 409,
+      notFound: res.status === 400 || res.status === 404,
+      message: getErrorMessage(res.data),
     }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+
+  return {
+    ok: true,
+    message:
+      typeof res.data.message === 'string' && res.data.message
+        ? res.data.message
+        : 'Referral accepted.',
   }
 }
 
@@ -415,47 +376,42 @@ export async function releaseCase(
   id: string,
   reason: ReleaseReason
 ): Promise<ReleaseCaseResult> {
-  try {
-    const response = await fetch(
-      `/api/consultation/${encodeURIComponent(id)}/release`,
-      {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ reason }),
-      }
-    )
-
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  const res = await requestJson(
+    `/api/consultation/${encodeURIComponent(id)}/release`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ reason }),
     }
+  )
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        forbidden: response.status === 403,
-        conflict: response.status === 409,
-        notFound: response.status === 400 || response.status === 404,
-        message: getErrorMessage(parsed.data),
-      }
-    }
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
 
+  if (res.status < 200 || res.status >= 300) {
     return {
-      ok: true,
-      message:
-        typeof parsed.data.message === 'string' && parsed.data.message
-          ? parsed.data.message
-          : 'Referral returned to the queue',
+      ok: false,
+      forbidden: res.status === 403,
+      conflict: res.status === 409,
+      notFound: res.status === 400 || res.status === 404,
+      message: getErrorMessage(res.data),
     }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+
+  return {
+    ok: true,
+    message:
+      typeof res.data.message === 'string' && res.data.message
+        ? res.data.message
+        : 'Referral returned to the queue',
   }
 }
 
@@ -464,86 +420,80 @@ export async function completeCase(
   id: string,
   advice: SpecialistAdviceInput
 ): Promise<CompleteCaseResult> {
-  try {
-    const response = await fetch(
-      `/api/consultation/${encodeURIComponent(id)}/complete`,
-      {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          diagnosis: advice.diagnosis,
-          prescription: advice.prescription,
-          doctorNotes: advice.doctorNotes,
-          ...(advice.followUp ? { followUp: advice.followUp } : {}),
-        }),
-      }
-    )
-
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  const res = await requestJson(
+    `/api/consultation/${encodeURIComponent(id)}/complete`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        diagnosis: advice.diagnosis,
+        prescription: advice.prescription,
+        doctorNotes: advice.doctorNotes,
+        ...(advice.followUp ? { followUp: advice.followUp } : {}),
+      }),
     }
+  )
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        forbidden: response.status === 403,
-        conflict: response.status === 409,
-        notFound: response.status === 400 || response.status === 404,
-        message: getErrorMessage(parsed.data),
-      }
-    }
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
 
-    const rawConsultation =
-      typeof parsed.data.consultation === 'object' &&
-      parsed.data.consultation !== null
-        ? (parsed.data.consultation as Record<string, unknown>)
-        : {}
-
+  if (res.status < 200 || res.status >= 300) {
     return {
-      ok: true,
-      message:
-        typeof parsed.data.message === 'string' && parsed.data.message
-          ? parsed.data.message
-          : 'Advice sent.',
-      diagnosis:
-        typeof rawConsultation.diagnosis === 'string'
-          ? rawConsultation.diagnosis
-          : advice.diagnosis.trim(),
-      prescription:
-        typeof rawConsultation.prescription === 'string'
-          ? rawConsultation.prescription
-          : advice.prescription.trim(),
-      doctorNotes:
-        typeof rawConsultation.doctorNotes === 'string'
-          ? rawConsultation.doctorNotes
-          : advice.doctorNotes.trim(),
-      followUp:
-        typeof rawConsultation.followUp === 'object' &&
-        rawConsultation.followUp !== null
-          ? (rawConsultation.followUp as ReferralFollowUp)
-          : advice.followUp
-            ? {
-                requested: true,
-                dueDate: advice.followUp.dueDate,
-                instruction: advice.followUp.instruction,
-                status: 'Open',
-                outcome: null,
-              }
-            : undefined,
-      completedAt:
-        typeof rawConsultation.completedAt === 'string'
-          ? rawConsultation.completedAt
-          : new Date().toISOString(),
+      ok: false,
+      forbidden: res.status === 403,
+      conflict: res.status === 409,
+      notFound: res.status === 400 || res.status === 404,
+      message: getErrorMessage(res.data),
     }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+
+  const rawConsultation =
+    typeof res.data.consultation === 'object' && res.data.consultation !== null
+      ? (res.data.consultation as Record<string, unknown>)
+      : {}
+
+  return {
+    ok: true,
+    message:
+      typeof res.data.message === 'string' && res.data.message
+        ? res.data.message
+        : 'Advice sent.',
+    diagnosis:
+      typeof rawConsultation.diagnosis === 'string'
+        ? rawConsultation.diagnosis
+        : advice.diagnosis.trim(),
+    prescription:
+      typeof rawConsultation.prescription === 'string'
+        ? rawConsultation.prescription
+        : advice.prescription.trim(),
+    doctorNotes:
+      typeof rawConsultation.doctorNotes === 'string'
+        ? rawConsultation.doctorNotes
+        : advice.doctorNotes.trim(),
+    followUp:
+      typeof rawConsultation.followUp === 'object' &&
+      rawConsultation.followUp !== null
+        ? (rawConsultation.followUp as ReferralFollowUp)
+        : advice.followUp
+          ? {
+              requested: true,
+              dueDate: advice.followUp.dueDate,
+              instruction: advice.followUp.instruction,
+              status: 'Open',
+              outcome: null,
+            }
+          : undefined,
+    completedAt:
+      typeof rawConsultation.completedAt === 'string'
+        ? rawConsultation.completedAt
+        : new Date().toISOString(),
   }
 }

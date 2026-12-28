@@ -45,28 +45,11 @@ export type ResetPasswordResult =
   | { ok: true; message: string }
   | { ok: false; message: string; rateLimited?: boolean }
 
-const NETWORK_ERROR_MESSAGE =
-  "Can't reach the server. Check your connection and try again."
-
-type ParsedResponse =
-  | { ok: true; data: Record<string, unknown> }
-  | { ok: false; message: string }
-
-async function parseJsonResponse(response: Response): Promise<ParsedResponse> {
-  // Parse JSON safely so HTML error pages from a down server or proxy do not crash
-  let data: unknown = null
-  try {
-    data = await response.json()
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
-  }
-
-  if (typeof data !== 'object' || data === null) {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
-  }
-
-  return { ok: true, data: data as Record<string, unknown> }
-}
+import {
+  GET_TIMEOUT_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  requestJson,
+} from './request.ts'
 
 function getErrorMessage(data: Record<string, unknown>): string {
   return typeof data.message === 'string' && data.message
@@ -102,99 +85,85 @@ function normalizeUser(raw: unknown): AuthUser | null {
 
 // Sends credentials to the backend over a relative /api URL so the cookie stays same-origin in dev
 export async function loginUser(payload: LoginRequest): Promise<LoginResult> {
-  try {
-    const response = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      // Tells the browser to accept and store the httpOnly session cookie returned by the server
-      credentials: 'include',
-      body: JSON.stringify({
-        email: payload.email,
-        password: payload.password,
-        keepSignedIn: payload.keepSignedIn,
-      }),
-    })
+  const res = await requestJson('/api/auth/login', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    // Tells the browser to accept and store the httpOnly session cookie returned by the server
+    credentials: 'include',
+    timeoutMessage: GET_TIMEOUT_MESSAGE,
+    body: JSON.stringify({
+      email: payload.email,
+      password: payload.password,
+      keepSignedIn: payload.keepSignedIn,
+    }),
+  })
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
 
-    if (!response.ok) {
-      return { ok: false, message: getErrorMessage(parsed.data) }
-    }
+  if (res.status < 200 || res.status >= 300) {
+    return { ok: false, message: getErrorMessage(res.data) }
+  }
 
-    const user = normalizeUser(parsed.data.user)
-    if (!user) {
-      return { ok: false, message: NETWORK_ERROR_MESSAGE }
-    }
-
-    return { ok: true, user }
-  } catch {
+  const user = normalizeUser(res.data.user)
+  if (!user) {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }
   }
+
+  return { ok: true, user }
 }
 
 // Checks the current httpOnly session cookie with the server; 401 means signed out, network/non-JSON means error
 export async function getCurrentUser(): Promise<GetCurrentUserResult> {
-  try {
-    const response = await fetch('/api/auth/profile', {
-      method: 'GET',
-      credentials: 'include',
-    })
+  const res = await requestJson('/api/auth/profile', {
+    method: 'GET',
+    credentials: 'include',
+  })
 
-    if (response.status === 401) {
-      return { status: 'signedOut' }
-    }
+  if (!res.ok) {
+    return { status: 'error', message: res.message }
+  }
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return { status: 'error', message: parsed.message }
-    }
+  if (res.status === 401) {
+    return { status: 'signedOut' }
+  }
 
-    if (!response.ok) {
-      return { status: 'error', message: getErrorMessage(parsed.data) }
-    }
+  if (res.status < 200 || res.status >= 300) {
+    return { status: 'error', message: getErrorMessage(res.data) }
+  }
 
-    const user = normalizeUser(parsed.data.user)
-    if (!user) {
-      return { status: 'error', message: NETWORK_ERROR_MESSAGE }
-    }
-
-    return { status: 'signedIn', user }
-  } catch {
+  const user = normalizeUser(res.data.user)
+  if (!user) {
     return { status: 'error', message: NETWORK_ERROR_MESSAGE }
   }
+
+  return { status: 'signedIn', user }
 }
 
 // Clears the httpOnly session cookie on the server
 export async function logoutUser(): Promise<LogoutResult> {
-  try {
-    const response = await fetch('/api/auth/logout', {
-      method: 'POST',
-      credentials: 'include',
-    })
+  const res = await requestJson('/api/auth/logout', {
+    method: 'POST',
+    credentials: 'include',
+  })
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return { ok: false, message: getErrorMessage(parsed.data) }
-    }
-
-    const message =
-      typeof parsed.data.message === 'string' && parsed.data.message
-        ? parsed.data.message
-        : 'User logged out successfully'
-
-    return { ok: true, message }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status < 200 || res.status >= 300) {
+    return { ok: false, message: getErrorMessage(res.data) }
+  }
+
+  const message =
+    typeof res.data.message === 'string' && res.data.message
+      ? res.data.message
+      : 'User logged out successfully'
+
+  return { ok: true, message }
 }
 
 // Completes a password reset using the one-time token from the URL
@@ -202,39 +171,34 @@ export async function resetPassword(
   token: string,
   password: string
 ): Promise<ResetPasswordResult> {
-  try {
-    const response = await fetch(
-      `/api/auth/reset-password/${encodeURIComponent(token)}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ password }),
-      }
-    )
-
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
+  const res = await requestJson(
+    `/api/auth/reset-password/${encodeURIComponent(token)}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ password }),
     }
+  )
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        rateLimited: response.status === 429,
-        message: getErrorMessage(parsed.data),
-      }
-    }
-
-    const message =
-      typeof parsed.data.message === 'string' && parsed.data.message
-        ? parsed.data.message
-        : 'Password reset successful. You can now sign in.'
-
-    return { ok: true, message }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status < 200 || res.status >= 300) {
+    return {
+      ok: false,
+      rateLimited: res.status === 429,
+      message: getErrorMessage(res.data),
+    }
+  }
+
+  const message =
+    typeof res.data.message === 'string' && res.data.message
+      ? res.data.message
+      : 'Password reset successful. You can now sign in.'
+
+  return { ok: true, message }
 }

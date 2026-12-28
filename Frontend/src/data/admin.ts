@@ -1,4 +1,5 @@
 import type { UserRole } from './auth.ts'
+import { NETWORK_ERROR_MESSAGE, requestJson } from './request.ts'
 
 export type AdminUser = {
   id: string
@@ -109,29 +110,7 @@ export type RevokeInviteResult =
       rateLimited?: boolean
     }
 
-const NETWORK_ERROR_MESSAGE =
-  "Can't reach the server. Check your connection and try again."
-
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please log in again.'
-
-type ParsedResponse =
-  | { ok: true; data: Record<string, unknown> }
-  | { ok: false; message: string }
-
-async function parseJsonResponse(response: Response): Promise<ParsedResponse> {
-  let data: unknown = null
-  try {
-    data = await response.json()
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
-  }
-
-  if (typeof data !== 'object' || data === null) {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
-  }
-
-  return { ok: true, data: data as Record<string, unknown> }
-}
 
 function getErrorMessage(data: Record<string, unknown>): string {
   return typeof data.message === 'string' && data.message
@@ -149,256 +128,226 @@ function buildErrorFlags(status: number) {
 }
 
 export async function listUsers(): Promise<ListUsersResult> {
-  try {
-    const response = await fetch('/api/admin/users', {
-      method: 'GET',
-      credentials: 'include',
-    })
+  const res = await requestJson('/api/admin/users', {
+    method: 'GET',
+    credentials: 'include',
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
-    }
-
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return {
-        ok: false,
-        forbidden: response.status === 403,
-        rateLimited: response.status === 429,
-        message: getErrorMessage(parsed.data),
-      }
-    }
-
-    const users = Array.isArray(parsed.data.users)
-      ? (parsed.data.users as AdminUser[])
-      : []
-
-    return { ok: true, users }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return {
+      ok: false,
+      forbidden: res.status === 403,
+      rateLimited: res.status === 429,
+      message: getErrorMessage(res.data),
+    }
+  }
+
+  const users = Array.isArray(res.data.users)
+    ? (res.data.users as AdminUser[])
+    : []
+
+  return { ok: true, users }
 }
 
 export async function setUserActive(
   id: string,
   isActive: boolean
 ): Promise<UpdateUserStatusResult> {
-  try {
-    const response = await fetch(
-      `/api/admin/users/${encodeURIComponent(id)}/status`,
-      {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ isActive }),
-      }
-    )
-
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  const res = await requestJson(
+    `/api/admin/users/${encodeURIComponent(id)}/status`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ isActive }),
     }
+  )
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return {
+      ok: false,
+      ...buildErrorFlags(res.status),
+      message: getErrorMessage(res.data),
     }
+  }
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        ...buildErrorFlags(response.status),
-        message: getErrorMessage(parsed.data),
-      }
-    }
-
-    const user = parsed.data.user
-    if (typeof user !== 'object' || user === null) {
-      return { ok: false, message: NETWORK_ERROR_MESSAGE }
-    }
-
-    return { ok: true, user: user as AdminUser }
-  } catch {
+  const user = res.data.user
+  if (typeof user !== 'object' || user === null) {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }
   }
+
+  return { ok: true, user: user as AdminUser }
 }
 
 export async function createResetLink(
   id: string
 ): Promise<CreateResetLinkResult> {
-  try {
-    const response = await fetch(
-      `/api/admin/users/${encodeURIComponent(id)}/reset-link`,
-      {
-        method: 'POST',
-        credentials: 'include',
-      }
-    )
-
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  const res = await requestJson(
+    `/api/admin/users/${encodeURIComponent(id)}/reset-link`,
+    {
+      method: 'POST',
+      credentials: 'include',
     }
+  )
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return {
+      ok: false,
+      ...buildErrorFlags(res.status),
+      message: getErrorMessage(res.data),
     }
+  }
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        ...buildErrorFlags(response.status),
-        message: getErrorMessage(parsed.data),
-      }
-    }
+  const resetUrl =
+    typeof res.data.resetUrl === 'string' ? res.data.resetUrl : ''
+  const expiresAt =
+    typeof res.data.expiresAt === 'string' ? res.data.expiresAt : ''
 
-    const resetUrl =
-      typeof parsed.data.resetUrl === 'string' ? parsed.data.resetUrl : ''
-    const expiresAt =
-      typeof parsed.data.expiresAt === 'string' ? parsed.data.expiresAt : ''
-
-    if (!resetUrl) {
-      return { ok: false, message: NETWORK_ERROR_MESSAGE }
-    }
-
-    return { ok: true, resetUrl, expiresAt }
-  } catch {
+  if (!resetUrl) {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }
   }
+
+  return { ok: true, resetUrl, expiresAt }
 }
 
 export async function listInvites(): Promise<ListInvitesResult> {
-  try {
-    const response = await fetch('/api/admin/invites', {
-      method: 'GET',
-      credentials: 'include',
-    })
+  const res = await requestJson('/api/admin/invites', {
+    method: 'GET',
+    credentials: 'include',
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
-    }
-
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return {
-        ok: false,
-        forbidden: response.status === 403,
-        rateLimited: response.status === 429,
-        message: getErrorMessage(parsed.data),
-      }
-    }
-
-    const invites = Array.isArray(parsed.data.invites)
-      ? (parsed.data.invites as AdminInvite[])
-      : []
-
-    return { ok: true, invites }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return {
+      ok: false,
+      forbidden: res.status === 403,
+      rateLimited: res.status === 429,
+      message: getErrorMessage(res.data),
+    }
+  }
+
+  const invites = Array.isArray(res.data.invites)
+    ? (res.data.invites as AdminInvite[])
+    : []
+
+  return { ok: true, invites }
 }
 
 export async function createInvite(
   input: CreateInviteInput
 ): Promise<CreateInviteResult> {
-  try {
-    const response = await fetch('/api/admin/invites', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify({
-        email: input.email,
-        role: input.role,
-        hospital: input.hospital,
-      }),
-    })
+  const res = await requestJson('/api/admin/invites', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({
+      email: input.email,
+      role: input.role,
+      hospital: input.hospital,
+    }),
+  })
 
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
-    }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
+  }
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        ...buildErrorFlags(response.status),
-        message: getErrorMessage(parsed.data),
-      }
-    }
-
-    const invite = parsed.data.invite
-    const inviteUrl =
-      typeof parsed.data.inviteUrl === 'string' ? parsed.data.inviteUrl : ''
-
-    if (typeof invite !== 'object' || invite === null || !inviteUrl) {
-      return { ok: false, message: NETWORK_ERROR_MESSAGE }
-    }
-
+  if (res.status < 200 || res.status >= 300) {
     return {
-      ok: true,
-      invite: invite as {
-        id: string
-        email: string
-        role: AdminInviteRole
-        hospital: string
-        expiresAt: string
-      },
-      inviteUrl,
+      ok: false,
+      ...buildErrorFlags(res.status),
+      message: getErrorMessage(res.data),
     }
-  } catch {
+  }
+
+  const invite = res.data.invite
+  const inviteUrl =
+    typeof res.data.inviteUrl === 'string' ? res.data.inviteUrl : ''
+
+  if (typeof invite !== 'object' || invite === null || !inviteUrl) {
     return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  }
+
+  return {
+    ok: true,
+    invite: invite as {
+      id: string
+      email: string
+      role: AdminInviteRole
+      hospital: string
+      expiresAt: string
+    },
+    inviteUrl,
   }
 }
 
 export async function revokeInvite(id: string): Promise<RevokeInviteResult> {
-  try {
-    const response = await fetch(
-      `/api/admin/invites/${encodeURIComponent(id)}/revoke`,
-      {
-        method: 'PATCH',
-        credentials: 'include',
-      }
-    )
-
-    if (response.status === 401) {
-      return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  const res = await requestJson(
+    `/api/admin/invites/${encodeURIComponent(id)}/revoke`,
+    {
+      method: 'PATCH',
+      credentials: 'include',
     }
+  )
 
-    const parsed = await parseJsonResponse(response)
-    if (!parsed.ok) {
-      return parsed
-    }
-
-    if (!response.ok) {
-      return {
-        ok: false,
-        ...buildErrorFlags(response.status),
-        message: getErrorMessage(parsed.data),
-      }
-    }
-
-    const message =
-      typeof parsed.data.message === 'string' && parsed.data.message
-        ? parsed.data.message
-        : 'Invitation revoked.'
-
-    return { ok: true, message }
-  } catch {
-    return { ok: false, message: NETWORK_ERROR_MESSAGE }
+  if (!res.ok) {
+    return { ok: false, message: res.message }
   }
+
+  if (res.status === 401) {
+    return { ok: false, unauthorized: true, message: SESSION_ENDED_MESSAGE }
+  }
+
+  if (res.status < 200 || res.status >= 300) {
+    return {
+      ok: false,
+      ...buildErrorFlags(res.status),
+      message: getErrorMessage(res.data),
+    }
+  }
+
+  const message =
+    typeof res.data.message === 'string' && res.data.message
+      ? res.data.message
+      : 'Invitation revoked.'
+
+  return { ok: true, message }
 }
