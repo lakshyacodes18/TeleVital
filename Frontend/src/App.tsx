@@ -25,6 +25,8 @@ import QueuePage from './pages/QueuePage.tsx'
 import SpecialistCasePage from './pages/SpecialistCasePage.tsx'
 import AdminStaffPage from './pages/AdminStaffPage.tsx'
 import AdminInvitesPage from './pages/AdminInvitesPage.tsx'
+import PrivacyPage from './pages/PrivacyPage.tsx'
+import GrievancePage from './pages/GrievancePage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 
 // Restricts Health worker pages strictly to paramedic accounts
@@ -156,6 +158,8 @@ function App() {
           <Route path="/how" element={<WelcomePage />} />
           <Route path="/people" element={<WelcomePage />} />
           <Route path="/faq" element={<WelcomePage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/grievance" element={<GrievancePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/join" element={<JoinPage />} />
           <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
