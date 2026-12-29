@@ -6,6 +6,7 @@ const { sendEmail } = require('../services/email.service')
 const { getFrontendUrl } = require('../config/env')
 const { validatePassword } = require('../utils/passwordPolicy')
 const { createAuditLog } = require('../services/audit.service')
+const { disconnectUser } = require('../socket/socket')
 
 
 
@@ -245,6 +246,12 @@ async function resetPassword(req, res) {
             action: "PASSWORD_RESET_COMPLETED",
             description: "Account recovery completed",
         });
+
+        try {
+            disconnectUser(user._id);
+        } catch (socketErr) {
+            console.error("resetPassword disconnect failed:", socketErr.message);
+        }
 
         return res.status(200).json({ message: "Password reset successful. You can now sign in." });
     } catch (err) {

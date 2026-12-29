@@ -17,6 +17,7 @@ export type Patient = {
   consentGiven?: boolean
   consentBasis?: ConsentBasis
   consentRecordedAt?: string
+  updatedAt?: string
 }
 
 export type NewPatientInput = {
@@ -41,6 +42,7 @@ export type UpdatePatientInput = {
   bloodGroup?: string
   medicalHistory?: string
   abhaNumber?: string
+  updatedAt?: string
 }
 
 export type ListPatientsResult =
@@ -62,6 +64,7 @@ export type PatientResult =
       message: string
       unauthorized?: boolean
       notFound?: boolean
+      conflict?: boolean
     }
 
 const SESSION_ENDED_MESSAGE = 'Your session has ended. Please log in again.'
@@ -237,6 +240,7 @@ export async function updatePatient(
       bloodGroup: input.bloodGroup ?? '',
       medicalHistory: input.medicalHistory ?? '',
       abhaNumber: input.abhaNumber ?? '',
+      updatedAt: input.updatedAt ?? '',
     }),
   })
 
@@ -257,7 +261,11 @@ export async function updatePatient(
   }
 
   if (res.status < 200 || res.status >= 300) {
-    return { ok: false, message: getErrorMessage(res.data) }
+    return {
+      ok: false,
+      conflict: res.status === 409,
+      message: getErrorMessage(res.data),
+    }
   }
 
   const patient = res.data.patient

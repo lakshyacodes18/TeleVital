@@ -35,7 +35,7 @@ export type LoginResult =
 export type GetCurrentUserResult =
   | { status: 'signedIn'; user: AuthUser }
   | { status: 'signedOut' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: string; forbidden?: boolean }
 
 export type LogoutResult =
   | { ok: true; message: string }
@@ -132,7 +132,11 @@ export async function getCurrentUser(): Promise<GetCurrentUserResult> {
   }
 
   if (res.status < 200 || res.status >= 300) {
-    return { status: 'error', message: getErrorMessage(res.data) }
+    return {
+      status: 'error',
+      forbidden: res.status === 403,
+      message: getErrorMessage(res.data),
+    }
   }
 
   const user = normalizeUser(res.data.user)

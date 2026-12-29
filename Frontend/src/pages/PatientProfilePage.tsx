@@ -211,6 +211,11 @@ export default function PatientProfilePage() {
           initialValues={patient}
           submitLabel="Save changes"
           onCancel={() => setIsEditing(false)}
+          onReload={() => {
+            setIsEditing(false)
+            setStatusMessage('')
+            setRetryTick((prev) => prev + 1)
+          }}
           onSaved={handleSaved}
         />
       </div>

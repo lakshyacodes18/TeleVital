@@ -149,14 +149,25 @@ async function updatePatient(req,res){
             })
         }
 
-        const patient = await patientModel.findOne({
+        const existingPatient = await patientModel.findOne({
             _id: req.params.id,
             hospital: hospitalFilter
         })
-        if(!patient){
+        if(!existingPatient){
             return res.status(404).json({
                 message: "Patient not found"
             })
+        }
+
+        const rawUpdatedAt = req.body && req.body.updatedAt;
+        const expectedUpdatedAt =
+            typeof rawUpdatedAt === "string" && rawUpdatedAt.trim()
+                ? new Date(rawUpdatedAt)
+                : null;
+        if (!expectedUpdatedAt || Number.isNaN(expectedUpdatedAt.getTime())) {
+            return res.status(400).json({
+                message: "Reload this patient before saving."
+            });
         }
 
         const validation = validatePatientUpdate(req.body);
@@ -169,14 +180,41 @@ async function updatePatient(req,res){
         // Track only field names that changed so audit logs never store patient field values
         const changedFields = [];
         for (const [field, nextValue] of Object.entries(validation.data)) {
-            if (patient[field] !== nextValue) {
+            if (existingPatient[field] !== nextValue) {
                 changedFields.push(field);
-                patient[field] = nextValue;
             }
         }
 
-        // Validate only modified fields so updating legacy patients without consent fields does not fail
-        await patient.save({ validateModifiedOnly: true });
+        // Atomically update only when updatedAt still matches the version loaded by the client
+        const patient = await patientModel.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                hospital: hospitalFilter,
+                updatedAt: expectedUpdatedAt
+            },
+            {
+                $set: validation.data
+            },
+            {
+                returnDocument: "after",
+                runValidators: true
+            }
+        );
+
+        if (!patient) {
+            const stillExists = await patientModel.exists({
+                _id: req.params.id,
+                hospital: hospitalFilter
+            });
+            if (!stillExists) {
+                return res.status(404).json({
+                    message: "Patient not found"
+                });
+            }
+            return res.status(409).json({
+                message: "This record was changed by someone else. Reload before saving."
+            });
+        }
 
         await createAuditLog({
             user: req.user._id,

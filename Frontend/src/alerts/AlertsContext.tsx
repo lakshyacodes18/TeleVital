@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { useAuth } from '../auth/AuthContext.tsx'
+import { getCurrentUser } from '../data/auth.ts'
 import {
   listNotifications,
   markNotificationRead,
@@ -73,6 +74,23 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       setIsLoading(false)
     })
 
+    let sessionCheckInFlight = false
+
+    const verifySessionIfRejected = () => {
+      if (isCancelled || sessionCheckInFlight) return
+      sessionCheckInFlight = true
+      void getCurrentUser().then(async (sessionResult) => {
+        sessionCheckInFlight = false
+        if (isCancelled) return
+        if (
+          sessionResult.status === 'signedOut' ||
+          (sessionResult.status === 'error' && sessionResult.forbidden)
+        ) {
+          await signOut('expired')
+        }
+      })
+    }
+
     // Connect over the same origin (/socket.io proxied with ws: true) so the httpOnly cookie is sent
     const socket: Socket = io({
       withCredentials: true,
@@ -84,16 +102,22 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       }
     })
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
       if (!isCancelled) {
         setConnectionStatus('offline')
+        if (reason === 'io server disconnect') {
+          verifySessionIfRejected()
+        }
       }
     })
 
-    // A failed socket connection degrades quietly to offline without throwing an error screen
-    socket.on('connect_error', () => {
+    // Degrade to offline on network failures; only verify session if the server rejected auth
+    socket.on('connect_error', (err) => {
       if (!isCancelled) {
         setConnectionStatus('offline')
+        if (err?.message === 'Unauthorized') {
+          verifySessionIfRejected()
+        }
       }
     })
 

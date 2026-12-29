@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { useAuth } from '../auth/AuthContext.tsx'
+import { getCurrentUser } from '../data/auth.ts'
 import type { ReferralPriority } from '../data/referralOptions.ts'
 
 export type NewReferralEvent = {
@@ -20,7 +21,7 @@ export function useNewReferralEvents(
   onNewReferral: (event: NewReferralEvent) => void,
   onQueueUpdated?: (event: QueueUpdatedEvent) => void
 ): { connectionStatus: NewReferralConnectionStatus } {
-  const { user, status } = useAuth()
+  const { user, status, signOut } = useAuth()
   const isDoctor = status === 'signedIn' && user?.role === 'doctor'
 
   const [socketStatus, setSocketStatus] =
@@ -43,6 +44,22 @@ export function useNewReferralEvents(
     }
 
     let isCancelled = false
+    let sessionCheckInFlight = false
+
+    const verifySessionIfRejected = () => {
+      if (isCancelled || sessionCheckInFlight) return
+      sessionCheckInFlight = true
+      void getCurrentUser().then(async (sessionResult) => {
+        sessionCheckInFlight = false
+        if (isCancelled) return
+        if (
+          sessionResult.status === 'signedOut' ||
+          (sessionResult.status === 'error' && sessionResult.forbidden)
+        ) {
+          await signOut('expired')
+        }
+      })
+    }
 
     // Same-origin Socket.IO request uses the Vite ws proxy and carries the httpOnly session cookie
     const socket: Socket = io({
@@ -55,16 +72,22 @@ export function useNewReferralEvents(
       }
     })
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
       if (!isCancelled) {
         setSocketStatus('offline')
+        if (reason === 'io server disconnect') {
+          verifySessionIfRejected()
+        }
       }
     })
 
-    // Socket errors silently fall back to offline mode; the specialist can still use Refresh
-    socket.on('connect_error', () => {
+    // Socket errors silently fall back to offline mode; only verify session if the server rejected auth
+    socket.on('connect_error', (err) => {
       if (!isCancelled) {
         setSocketStatus('offline')
+        if (err?.message === 'Unauthorized') {
+          verifySessionIfRejected()
+        }
       }
     })
 
@@ -106,7 +129,7 @@ export function useNewReferralEvents(
       socket.off('queueUpdated')
       socket.disconnect()
     }
-  }, [isDoctor])
+  }, [isDoctor, signOut])
 
   // Derive offline whenever no specialist is signed in so sign-out needs no synchronous state reset
   return {

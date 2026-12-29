@@ -1,6 +1,7 @@
 require("./helpers/testEnv");
 
 const crypto = require("crypto");
+const http = require("http");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { after, before, describe, it } = require("node:test");
@@ -8,7 +9,11 @@ const assert = require("node:assert/strict");
 const inviteModel = require("../src/models/invite.model");
 const userModel = require("../src/models/user.model");
 const socketAuth = require("../src/socket/socketAuth");
-const { disconnectUser } = require("../src/socket/socket");
+const {
+    disconnectUser,
+    getIO,
+    initializeSocket,
+} = require("../src/socket/socket");
 const { startTestServer, TestClient } = require("./helpers/server");
 const {
     createPasswordResetTokenForUser,
@@ -411,5 +416,55 @@ describe("Admin foundation rules", () => {
             disconnectUser(SAMPLE_OBJECT_ID);
             disconnectUser(null);
         }, "Rule broken: disconnectUser threw when Socket.IO was not initialized");
+    });
+
+    it("a successful password reset disconnects that user's sockets and a failed reset does not", async () => {
+        const socketHttpServer = http.createServer();
+        initializeSocket(socketHttpServer);
+        const io = getIO();
+        const disconnectedRooms = [];
+        const originalIn = io.in.bind(io);
+
+        io.in = (room) => {
+            const broadcaster = originalIn(room);
+            const originalDisconnect =
+                broadcaster.disconnectSockets.bind(broadcaster);
+            broadcaster.disconnectSockets = (close) => {
+                disconnectedRooms.push(room);
+                return originalDisconnect(close);
+            };
+            return broadcaster;
+        };
+
+        try {
+            const anonClient = new TestClient(serverHandle.baseUrl);
+            const failedRes = await anonClient.post(
+                "/api/auth/reset-password/nonexistent-reset-token-999",
+                { password: "NewValidPassword!2026" }
+            );
+            assert.equal(failedRes.status, 400);
+            assert.deepEqual(
+                disconnectedRooms,
+                [],
+                "Rule broken: failed password reset disconnected sockets"
+            );
+
+            const plainToken = await createPasswordResetTokenForUser(
+                data.users.nurseA2._id
+            );
+            const successRes = await anonClient.post(
+                `/api/auth/reset-password/${plainToken}`,
+                { password: "NewValidPassword!2026" }
+            );
+            assert.equal(successRes.status, 200);
+            assert.deepEqual(
+                disconnectedRooms,
+                [`user:${String(data.users.nurseA2._id)}`],
+                "Rule broken: successful password reset did not disconnect user sockets"
+            );
+        } finally {
+            io.in = originalIn;
+            await new Promise((resolve) => io.close(resolve));
+        }
     });
 });

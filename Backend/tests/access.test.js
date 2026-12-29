@@ -768,7 +768,11 @@ describe("Access control, privacy, and workflow invariants", () => {
 
         const updateRes = await nurseA1Client.put(
             `/api/patient/${createdPatient._id}`,
-            { age: 36, medicalHistory: "Updated audit test history" }
+            {
+                age: 36,
+                medicalHistory: "Updated audit test history",
+                updatedAt: createdPatient.updatedAt,
+            }
         );
         assert.equal(updateRes.status, 200);
 

@@ -56,6 +56,7 @@ type PatientFormProps = {
   initialValues?: Patient
   submitLabel?: string
   onCancel?: () => void
+  onReload?: () => void
   onSaved?: (patient: Patient) => void
 }
 
@@ -63,6 +64,7 @@ export function PatientForm({
   initialValues,
   submitLabel,
   onCancel,
+  onReload,
   onSaved,
 }: PatientFormProps) {
   const { signOut } = useAuth()
@@ -87,6 +89,7 @@ export function PatientForm({
 
   const [errors, setErrors] = useState<FieldErrors>({})
   const [serverError, setServerError] = useState('')
+  const [isConflict, setIsConflict] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [createdPatient, setCreatedPatient] = useState<Patient | null>(null)
 
@@ -136,6 +139,7 @@ export function PatientForm({
     setConsentBasis('')
     setErrors({})
     setServerError('')
+    setIsConflict(false)
     setCreatedPatient(null)
   }
 
@@ -208,6 +212,7 @@ export function PatientForm({
     e.preventDefault()
     if (isSaving) return
     setServerError('')
+    setIsConflict(false)
 
     if (!validateFields() || !gender) {
       return
@@ -229,8 +234,11 @@ export function PatientForm({
     setIsSaving(true)
 
     if (isEditMode && initialValues) {
-      // Edit mode sends only editable fields and never touches consent, hospital, or createdBy
-      const result = await updatePatient(initialValues._id, commonFields)
+      // Edit mode sends only editable fields and updatedAt for optimistic concurrency
+      const result = await updatePatient(initialValues._id, {
+        ...commonFields,
+        updatedAt: initialValues.updatedAt ?? '',
+      })
       setIsSaving(false)
 
       if (!result.ok) {
@@ -238,6 +246,7 @@ export function PatientForm({
           await signOut()
           return
         }
+        setIsConflict(Boolean(result.conflict))
         setServerError(result.message)
         return
       }
@@ -708,10 +717,22 @@ export function PatientForm({
         <div
           role="alert"
           aria-live="polite"
-          className="flex items-start gap-2.5 rounded-xl border border-apricot bg-sand/70 px-4 py-3 text-sm text-ink"
+          className="space-y-3 rounded-xl border border-apricot bg-sand/70 px-4 py-3 text-sm text-ink"
         >
-          <AlertIcon className="mt-0.5 h-4 w-4 text-primary-dark" />
-          <span>{serverError}</span>
+          <div className="flex items-start gap-2.5">
+            <AlertIcon className="mt-0.5 h-4 w-4 text-primary-dark" />
+            <span>{serverError}</span>
+          </div>
+          {isConflict && onReload && (
+            <button
+              type="button"
+              onClick={onReload}
+              disabled={isSaving}
+              className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-ink/25 bg-card px-4 py-2 text-xs font-semibold text-ink transition hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+            >
+              Reload patient (discards your edits)
+            </button>
+          )}
         </div>
       )}
 
