@@ -50,7 +50,7 @@ async function createNotification({
             );
     } catch (err) {
         // Keep notification creation non-fatal if sockets are unavailable
-        console.error("Notification socket emit failed:", err.message);
+        console.error("Notification socket emit failed:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
     }
 
     return populatedNotification;

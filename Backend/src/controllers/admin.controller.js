@@ -32,7 +32,7 @@ function deriveInviteStatus(invite, now) {
 }
 
 function handleAdminError(res, context, err) {
-    console.error(`${context} error:`, err.message);
+    console.error(`${context} error:`, err && err.name ? err.name : "Error", err && err.code ? err.code : "");
     return res.status(500).json({
         message: "Something went wrong. Please try again.",
     });
@@ -154,7 +154,8 @@ async function updateUserStatus(req, res) {
             } catch (socketErr) {
                 console.error(
                     "admin.updateUserStatus disconnect failed:",
-                    socketErr.message
+                    socketErr && socketErr.name ? socketErr.name : "Error",
+                    socketErr && socketErr.code ? socketErr.code : ""
                 );
             }
         }

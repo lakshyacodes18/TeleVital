@@ -34,7 +34,7 @@ async function getAuditLogs(req, res) {
         });
 
     } catch (error) {
-        console.error("getAuditLogs error:", error.message);
+        console.error("getAuditLogs error:", error && error.name ? error.name : "Error", error && error.code ? error.code : "");
         return res.status(500).json({
             message: "Something went wrong. Please try again."
         });

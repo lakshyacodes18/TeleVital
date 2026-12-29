@@ -24,7 +24,7 @@ async function search(req, res) {
         });
 
     } catch (err) {
-        console.error("Search Controller Error:", err.message);
+        console.error("Search Controller Error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(500).json({
             message: "Failed to perform search"
         });

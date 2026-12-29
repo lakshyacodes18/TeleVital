@@ -20,13 +20,13 @@ function buildHospitalFilter(rawHospital) {
 
 function handleControllerError(res, context, err) {
     if (err && (err.name === "ValidationError" || err.name === "CastError")) {
-        console.error(`${context} validation error:`, err.message);
+        console.error(`${context} validation error:`, err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(400).json({
             message: "Please check the details and try again."
         });
     }
 
-    console.error(`${context} error:`, err.message);
+    console.error(`${context} error:`, err && err.name ? err.name : "Error", err && err.code ? err.code : "");
     return res.status(500).json({
         message: "Something went wrong. Please try again."
     });

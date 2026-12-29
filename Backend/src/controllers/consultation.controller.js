@@ -74,7 +74,7 @@ function handleReferralError(res, context, err) {
         });
     }
 
-    console.error(`${context} error:`, err.message);
+    console.error(`${context} error:`, err && err.name ? err.name : "Error", err && err.code ? err.code : "");
     return res.status(500).json({
         message: "Something went wrong. Please try again."
     });
@@ -156,7 +156,7 @@ async function createConsultation(req,res){
                 createdAt: consultation.createdAt,
             });
         } catch (socketErr) {
-            console.error("newReferral socket emit failed:", socketErr.message);
+            console.error("newReferral socket emit failed:", socketErr && socketErr.name ? socketErr.name : "Error", socketErr && socketErr.code ? socketErr.code : "");
         }
 
         return res.status(201).json({
@@ -352,7 +352,7 @@ async function acceptConsultation(req, res) {
             message: "A specialist accepted your referral."
         });
         }catch(err){
-        console.error("Notification creation failed:", err.message);
+        console.error("Notification creation failed:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
     }
 
         try {
@@ -360,7 +360,7 @@ async function acceptConsultation(req, res) {
                 id: consultation._id,
             });
         } catch (socketErr) {
-            console.error("queueUpdated socket emit failed:", socketErr.message);
+            console.error("queueUpdated socket emit failed:", socketErr && socketErr.name ? socketErr.name : "Error", socketErr && socketErr.code ? socketErr.code : "");
         }
 
         return res.status(200).json({
@@ -388,7 +388,7 @@ async function getConsultationById(req, res) {
 
             .populate("patient", "name age gender bloodGroup phone address")
             .populate("paramedic", "name hospital phone")
-            .populate("doctor", "name hospital specialization phone");
+            .populate("doctor", "name hospital specialization");
 
 
         if (!consultation) {
@@ -557,7 +557,7 @@ async function completeConsultation(req, res) {
             message: "Advice is ready for your referral."
         });
     }catch(err){
-        console.error("Notification creation failed:", err.message);
+        console.error("Notification creation failed:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
     }
         
 
@@ -748,7 +748,7 @@ async function cancelConsultation(req, res) {
                 id: consultation._id,
             });
         } catch (socketErr) {
-            console.error("queueUpdated socket emit failed:", socketErr.message);
+            console.error("queueUpdated socket emit failed:", socketErr && socketErr.name ? socketErr.name : "Error", socketErr && socketErr.code ? socketErr.code : "");
         }
 
         return res.status(200).json({
@@ -1104,7 +1104,7 @@ async function releaseConsultation(req, res) {
                 message: "A specialist returned a referral to the queue",
             });
         } catch (err) {
-            console.error("Notification creation failed:", err.message);
+            console.error("Notification creation failed:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         }
 
         try {
@@ -1114,7 +1114,7 @@ async function releaseConsultation(req, res) {
                 createdAt: consultation.createdAt,
             });
         } catch (socketErr) {
-            console.error("newReferral socket emit failed:", socketErr.message);
+            console.error("newReferral socket emit failed:", socketErr && socketErr.name ? socketErr.name : "Error", socketErr && socketErr.code ? socketErr.code : "");
         }
 
         return res.status(200).json({

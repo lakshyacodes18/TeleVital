@@ -73,7 +73,7 @@ async function getDoctorAnalytics() {
         };
 
     } catch (err) {
-        console.error("Analytics Service Error:", err);
+        console.error("Analytics Service Error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         throw err;
     }
 }

@@ -86,7 +86,7 @@ app.use((err, req, res, next) => {
         });
     }
 
-    console.error("Unhandled error:", err && err.message ? err.message : err);
+    console.error("Unhandled error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
     return res.status(500).json({
         message: "Something went wrong. Please try again.",
     });

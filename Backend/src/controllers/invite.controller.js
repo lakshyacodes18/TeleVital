@@ -5,6 +5,7 @@ const userModel = require('../models/user.model');
 const { validatePassword } = require('../utils/passwordPolicy');
 
 const INVALID_INVITE_MESSAGE = "This invitation link isn't valid anymore.";
+const TOKEN_HEX_REGEX = /^[a-fA-F0-9]{64}$/;
 
 function hashToken(token) {
     return crypto
@@ -17,7 +18,7 @@ async function checkInvite(req, res) {
     try {
         const { token } = req.params;
 
-        if (typeof token !== 'string' || !token.trim()) {
+        if (typeof token !== 'string' || !TOKEN_HEX_REGEX.test(token.trim())) {
             return res.status(404).json({
                 message: INVALID_INVITE_MESSAGE,
             });
@@ -47,7 +48,7 @@ async function checkInvite(req, res) {
             },
         });
     } catch (err) {
-        console.error('checkInvite error:', err.message);
+        console.error('checkInvite error:', err && err.name ? err.name : 'Error', err && err.code ? err.code : '');
         return res.status(500).json({
             message: 'Something went wrong. Please try again.',
         });
@@ -82,6 +83,12 @@ async function acceptInvite(req, res) {
         if (passwordError) {
             return res.status(400).json({
                 message: passwordError,
+            });
+        }
+
+        if (!TOKEN_HEX_REGEX.test(trimmedToken)) {
+            return res.status(404).json({
+                message: INVALID_INVITE_MESSAGE,
             });
         }
 
@@ -149,7 +156,7 @@ async function acceptInvite(req, res) {
             message: 'Account created. You can log in now.',
         });
     } catch (err) {
-        console.error('acceptInvite error:', err.message);
+        console.error('acceptInvite error:', err && err.name ? err.name : 'Error', err && err.code ? err.code : '');
         return res.status(500).json({
             message: 'Something went wrong. Please try again.',
         });

@@ -54,7 +54,7 @@ function disconnectUser(userId) {
     try {
         io.in(`user:${String(userId)}`).disconnectSockets(true);
     } catch (err) {
-        console.error("disconnectUser failed:", err.message);
+        console.error("disconnectUser failed:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
     }
 }
 

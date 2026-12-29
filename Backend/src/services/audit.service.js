@@ -26,7 +26,7 @@ async function createAuditLog({
 
     } catch (err) {
 
-        console.error("Audit Log Error:", err.message);
+        console.error("Audit Log Error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
 
         return null;
 

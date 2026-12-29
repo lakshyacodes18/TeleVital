@@ -89,8 +89,8 @@ async function loginUser(req,res){
             }
         })
     } catch (err) {
-        // Log only the error message on the server so credentials are never exposed in logs
-        console.error("loginUser error:", err.message);
+        // Log only the error name/code so credentials or DB values are never exposed in logs
+        console.error("loginUser error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(500).json({
             message: "Something went wrong. Please try again."
         })
@@ -180,7 +180,7 @@ async function forgotPassword(req, res) {
                 subject: "TeleVital — Password Reset Link",
                 html,
             }).catch((emailErr) => {
-                console.error("[forgotPassword] Email send failed:", emailErr.message);
+                console.error("[forgotPassword] Email send failed:", emailErr && emailErr.name ? emailErr.name : "Error", emailErr && emailErr.code ? emailErr.code : "");
             });
         }
 
@@ -192,13 +192,15 @@ async function forgotPassword(req, res) {
 
         return res.status(200).json(GENERIC_RESPONSE);
     } catch (err) {
-        console.error("[forgotPassword] ERROR:", err.message);
+        console.error("[forgotPassword] ERROR:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(200).json(GENERIC_RESPONSE);
     }
 }
 
 
 // ─── Reset Password ────────────────────────────────────────────────────────
+const TOKEN_HEX_REGEX = /^[a-fA-F0-9]{64}$/;
+
 async function resetPassword(req, res) {
     try {
         const { token } = req.params;
@@ -213,10 +215,15 @@ async function resetPassword(req, res) {
             return res.status(400).json({ message: passwordError });
         }
 
+        const trimmedToken = token.trim();
+        if (!TOKEN_HEX_REGEX.test(trimmedToken)) {
+            return res.status(400).json({ message: "Reset link is invalid or has expired." });
+        }
+
         // Hash the received plain token to compare against the stored hash
         const hashedToken = crypto
             .createHash('sha256')
-            .update(token)
+            .update(trimmedToken)
             .digest('hex');
 
         const user = await userModel.findOne({
@@ -250,12 +257,12 @@ async function resetPassword(req, res) {
         try {
             disconnectUser(user._id);
         } catch (socketErr) {
-            console.error("resetPassword disconnect failed:", socketErr.message);
+            console.error("resetPassword disconnect failed:", socketErr && socketErr.name ? socketErr.name : "Error", socketErr && socketErr.code ? socketErr.code : "");
         }
 
         return res.status(200).json({ message: "Password reset successful. You can now sign in." });
     } catch (err) {
-        console.error("resetPassword error:", err.message);
+        console.error("resetPassword error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(500).json({ message: "Something went wrong. Please try again." });
     }
 }

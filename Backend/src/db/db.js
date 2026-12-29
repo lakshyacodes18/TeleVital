@@ -7,7 +7,6 @@ async function connectDB() {
     } catch (error) {
         console.error("Database connection failed:");
         console.error("Error name:", error.name);
-        console.error("Error message:", error.message);
         console.error("Error code:", error.code);
         console.error("Error code name:", error.codeName);
 

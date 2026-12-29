@@ -18,7 +18,7 @@ async function getNotificationsController(req, res) {
         });
     }
     catch (err) {
-        console.error("getNotificationsController error:", err.message);
+        console.error("getNotificationsController error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(500).json({
             success: false,
             message: "Something went wrong. Please try again."
@@ -56,7 +56,7 @@ async function markAsReadController(req, res){
         });
     }
     catch (err) {
-        console.error("markAsReadController error:", err.message);
+        console.error("markAsReadController error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(500).json({
             success: false,
             message: "Something went wrong. Please try again."

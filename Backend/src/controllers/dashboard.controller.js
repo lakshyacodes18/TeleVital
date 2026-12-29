@@ -44,7 +44,7 @@ async function getDoctorDashboard(req,res){
         });
 
     } catch (err) {
-        console.error("getDoctorDashboard error:", err.message);
+        console.error("getDoctorDashboard error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(500).json({
             message: "Something went wrong. Please try again."
         });
@@ -83,7 +83,7 @@ async function getParamedicDashboard(req,res){
             completedConsultations
         });
     }catch(err){
-        console.error("getParamedicDashboard error:", err.message);
+        console.error("getParamedicDashboard error:", err && err.name ? err.name : "Error", err && err.code ? err.code : "");
         return res.status(500).json({
             message: "Something went wrong. Please try again."
         })
