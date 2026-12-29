@@ -446,12 +446,14 @@ export default function QueuePage() {
                         )}
                       </div>
 
-                      <p className="text-sm text-ink">
+                      <p className="break-words text-sm text-ink">
                         {truncateComplaint(item.symptoms)}
                       </p>
 
                       {item.hospital && (
-                        <p className="text-xs text-muted">{item.hospital}</p>
+                        <p className="break-words text-xs text-muted">
+                          {item.hospital}
+                        </p>
                       )}
                     </div>
 

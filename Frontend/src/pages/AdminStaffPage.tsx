@@ -444,7 +444,7 @@ export default function AdminStaffPage() {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="text-lg font-semibold text-ink">
+                      <h2 className="min-w-0 break-words text-lg font-semibold text-ink">
                         {person.name}
                       </h2>
 
@@ -491,7 +491,7 @@ export default function AdminStaffPage() {
                       </span>
                     </div>
 
-                    <p className="text-sm font-medium text-ink">
+                    <p className="break-words text-sm font-medium text-ink">
                       {ROLE_LABELS[person.role]} · {person.hospital}
                     </p>
                     <p className="break-all text-sm text-muted">

@@ -199,7 +199,7 @@ export default function PatientsPage() {
                 to={`/patients/${patient._id}`}
                 className="block h-full rounded-2xl border border-line bg-card p-5 shadow-xs transition hover:border-primary/50 hover:bg-sand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <h2 className="font-serif text-xl font-normal text-ink">
+                <h2 className="min-w-0 break-words font-serif text-xl font-normal text-ink">
                   {patient.name}
                 </h2>
                 <p className="mt-1 text-sm text-muted">

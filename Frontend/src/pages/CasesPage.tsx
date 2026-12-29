@@ -309,7 +309,7 @@ export default function CasesPage() {
                   className="block h-full rounded-2xl border border-line bg-card p-5 shadow-xs transition hover:border-primary/50 hover:bg-sand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h2 className="font-serif text-xl font-normal text-ink">
+                    <h2 className="min-w-0 break-words font-serif text-xl font-normal text-ink">
                       {item.patient?.name || 'Patient record unavailable'}
                     </h2>
                     <UrgencyBadge priority={item.priority} />

@@ -841,7 +841,7 @@ export default function AdminInvitesPage() {
                         </span>
                       </div>
 
-                      <p className="text-sm text-ink">
+                      <p className="break-words text-sm text-ink">
                         {ROLE_LABELS[invite.role]} · {invite.hospital}
                       </p>
 

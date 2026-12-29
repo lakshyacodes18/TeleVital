@@ -296,7 +296,7 @@ export default function PatientProfilePage() {
         {/* Contact card */}
         <section
           aria-labelledby="contact-card-heading"
-          className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
+          className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
         >
           <h2
             id="contact-card-heading"
@@ -311,7 +311,7 @@ export default function PatientProfilePage() {
             </div>
             <div>
               <dt className="text-muted">Address</dt>
-              <dd className="mt-0.5 whitespace-pre-line font-medium text-ink">
+              <dd className="mt-0.5 whitespace-pre-line break-words font-medium text-ink">
                 {patient.address?.trim() || 'Not recorded'}
               </dd>
             </div>
@@ -321,7 +321,7 @@ export default function PatientProfilePage() {
         {/* Health details card */}
         <section
           aria-labelledby="health-card-heading"
-          className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
+          className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
         >
           <h2
             id="health-card-heading"
@@ -338,7 +338,7 @@ export default function PatientProfilePage() {
             </div>
             <div>
               <dt className="text-muted">Medical history</dt>
-              <dd className="mt-0.5 whitespace-pre-line font-medium text-ink">
+              <dd className="mt-0.5 whitespace-pre-line break-words font-medium text-ink">
                 {patient.medicalHistory?.trim() || 'Not recorded'}
               </dd>
             </div>

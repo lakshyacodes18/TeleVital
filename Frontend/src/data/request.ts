@@ -65,15 +65,23 @@ export async function requestJson(
       if (didTimeout) {
         return { ok: false, timedOut: true, message: resolvedTimeoutMessage }
       }
-      if (response.status === 401) {
-        return { ok: true, status: 401, data: {} }
+      if (
+        response.status === 401 ||
+        response.status === 403 ||
+        response.status === 404
+      ) {
+        return { ok: true, status: response.status, data: {} }
       }
       return { ok: false, message: NETWORK_ERROR_MESSAGE }
     }
 
     if (typeof data !== 'object' || data === null) {
-      if (response.status === 401) {
-        return { ok: true, status: 401, data: {} }
+      if (
+        response.status === 401 ||
+        response.status === 403 ||
+        response.status === 404
+      ) {
+        return { ok: true, status: response.status, data: {} }
       }
       return { ok: false, message: NETWORK_ERROR_MESSAGE }
     }

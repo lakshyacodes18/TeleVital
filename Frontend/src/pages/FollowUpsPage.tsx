@@ -378,7 +378,7 @@ export default function FollowUpsPage() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="text-lg font-semibold text-ink">
+                      <h2 className="min-w-0 break-words text-lg font-semibold text-ink">
                         {patient?.name || 'Patient'}
                       </h2>
                       <UrgencyBadge priority={item.priority} />
@@ -427,7 +427,7 @@ export default function FollowUpsPage() {
                 {/* Specialist instruction as plain text */}
                 <div className="mt-4 rounded-xl border border-line/70 bg-cream/50 px-4 py-3 text-sm">
                   {item.followUp.instruction ? (
-                    <p className="whitespace-pre-wrap text-ink">
+                    <p className="whitespace-pre-wrap break-words text-ink">
                       {item.followUp.instruction}
                     </p>
                   ) : (
@@ -477,7 +477,7 @@ export default function FollowUpsPage() {
                     </div>
 
                     {item.followUp.outcome.note && (
-                      <p className="whitespace-pre-wrap text-ink">
+                      <p className="whitespace-pre-wrap break-words text-ink">
                         {item.followUp.outcome.note}
                       </p>
                     )}

@@ -479,7 +479,9 @@ export default function CaseDetailPage() {
                 key={step.label}
                 className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/50 pb-2 last:border-b-0 last:pb-0"
               >
-                <span className="font-medium text-ink">{step.label}</span>
+                <span className="min-w-0 break-words font-medium text-ink">
+                  {step.label}
+                </span>
                 <span className="text-muted">{step.time}</span>
               </li>
             ))}
@@ -492,7 +494,7 @@ export default function CaseDetailPage() {
         {/* Complaint card */}
         <section
           aria-labelledby="complaint-heading"
-          className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
+          className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
         >
           <h2
             id="complaint-heading"
@@ -500,7 +502,7 @@ export default function CaseDetailPage() {
           >
             Complaint
           </h2>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink">
+          <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
             {referral.symptoms}
           </p>
         </section>
@@ -570,7 +572,7 @@ export default function CaseDetailPage() {
         {/* Specialist advice card */}
         <section
           aria-labelledby="advice-heading"
-          className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
+          className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
         >
           <h2
             id="advice-heading"
@@ -582,20 +584,20 @@ export default function CaseDetailPage() {
             <dl className="mt-3 space-y-3 text-sm">
               <div>
                 <dt className="text-muted">Diagnosis</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap font-medium text-ink">
+                <dd className="mt-0.5 whitespace-pre-wrap break-words font-medium text-ink">
                   {referral.diagnosis?.trim() || 'Not recorded'}
                 </dd>
               </div>
               <div>
                 <dt className="text-muted">Prescription</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap font-medium text-ink">
+                <dd className="mt-0.5 whitespace-pre-wrap break-words font-medium text-ink">
                   {referral.prescription?.trim() || 'Not recorded'}
                 </dd>
               </div>
               {referral.doctorNotes?.trim() && (
                 <div>
                   <dt className="text-muted">Notes</dt>
-                  <dd className="mt-0.5 whitespace-pre-wrap font-medium text-ink">
+                  <dd className="mt-0.5 whitespace-pre-wrap break-words font-medium text-ink">
                     {referral.doctorNotes}
                   </dd>
                 </div>
@@ -610,7 +612,7 @@ export default function CaseDetailPage() {
         {referral.followUp?.requested && (
           <section
             aria-labelledby="case-followup-heading"
-            className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6 md:col-span-2"
+            className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6 md:col-span-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
@@ -633,7 +635,7 @@ export default function CaseDetailPage() {
               </div>
               <div>
                 <dt className="text-muted">Instruction</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap text-ink">
+                <dd className="mt-0.5 whitespace-pre-wrap break-words text-ink">
                   {referral.followUp.instruction || 'No instruction given'}
                 </dd>
               </div>
@@ -651,7 +653,7 @@ export default function CaseDetailPage() {
                     {referral.followUp.outcome.note && (
                       <div>
                         <dt className="text-muted">Note</dt>
-                        <dd className="mt-0.5 whitespace-pre-wrap text-ink">
+                        <dd className="mt-0.5 whitespace-pre-wrap break-words text-ink">
                           {referral.followUp.outcome.note}
                         </dd>
                       </div>

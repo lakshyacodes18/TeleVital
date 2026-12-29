@@ -572,7 +572,7 @@ export default function SpecialistCasePage() {
           <dl className="mt-3 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <dt className="text-xs font-medium text-muted">Name</dt>
-              <dd className="mt-0.5 text-ink">
+              <dd className="mt-0.5 break-words text-ink">
                 {caseData.patient.name || 'Not recorded'}
               </dd>
             </div>
@@ -598,7 +598,7 @@ export default function SpecialistCasePage() {
             </div>
             <div className="sm:col-span-2">
               <dt className="text-xs font-medium text-muted">Address</dt>
-              <dd className="mt-0.5 text-ink">
+              <dd className="mt-0.5 whitespace-pre-line break-words text-ink">
                 {caseData.patient.address || 'Not recorded'}
               </dd>
             </div>
@@ -610,12 +610,12 @@ export default function SpecialistCasePage() {
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <section
           aria-labelledby="complaint-heading"
-          className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
+          className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
         >
           <h2 id="complaint-heading" className="text-base font-semibold text-ink">
             Complaint
           </h2>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink">
+          <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
             {caseData.symptoms}
           </p>
         </section>
@@ -676,7 +676,7 @@ export default function SpecialistCasePage() {
           <dl className="mt-3 space-y-3 text-sm">
             <div>
               <dt className="text-xs font-medium text-muted">Health centre</dt>
-              <dd className="mt-0.5 text-ink">
+              <dd className="mt-0.5 break-words text-ink">
                 {caseData.hospital || 'Not recorded'}
               </dd>
             </div>
@@ -735,7 +735,7 @@ export default function SpecialistCasePage() {
           <div className="mt-4 space-y-4 text-sm">
             <div>
               <h3 className="text-xs font-medium text-muted">Diagnosis</h3>
-              <p className="mt-1 whitespace-pre-wrap text-ink">
+              <p className="mt-1 whitespace-pre-wrap break-words text-ink">
                 {caseData.diagnosis || 'Not recorded'}
               </p>
             </div>
@@ -743,7 +743,7 @@ export default function SpecialistCasePage() {
               <h3 className="text-xs font-medium text-muted">
                 Advice and prescription
               </h3>
-              <p className="mt-1 whitespace-pre-wrap text-ink">
+              <p className="mt-1 whitespace-pre-wrap break-words text-ink">
                 {caseData.prescription || 'Not recorded'}
               </p>
             </div>
@@ -751,7 +751,7 @@ export default function SpecialistCasePage() {
               <h3 className="text-xs font-medium text-muted">
                 Notes for the health worker
               </h3>
-              <p className="mt-1 whitespace-pre-wrap text-ink">
+              <p className="mt-1 whitespace-pre-wrap break-words text-ink">
                 {caseData.doctorNotes || 'None'}
               </p>
             </div>
@@ -786,7 +786,7 @@ export default function SpecialistCasePage() {
             </div>
             <div>
               <dt className="text-xs font-medium text-muted">Instruction</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap text-ink">
+              <dd className="mt-0.5 whitespace-pre-wrap break-words text-ink">
                 {caseData.followUp.instruction || 'No instruction given'}
               </dd>
             </div>
@@ -804,7 +804,7 @@ export default function SpecialistCasePage() {
                   {caseData.followUp.outcome.note && (
                     <div>
                       <dt className="text-xs font-medium text-muted">Note</dt>
-                      <dd className="mt-0.5 whitespace-pre-wrap text-ink">
+                      <dd className="mt-0.5 whitespace-pre-wrap break-words text-ink">
                         {caseData.followUp.outcome.note}
                       </dd>
                     </div>
