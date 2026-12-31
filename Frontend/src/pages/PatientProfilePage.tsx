@@ -12,7 +12,7 @@ import { usePageTitle } from '../hooks/usePageTitle.ts'
 const CONSENT_BASIS_LABELS: Record<ConsentBasis, string> = {
   patient: 'Patient',
   family: 'Family member or representative',
-  emergency: 'Emergency',
+  emergency: 'Emergency (patient unable to consent now)',
 }
 
 function formatIndianDate(isoDate?: string): string | null {
@@ -374,7 +374,7 @@ export default function PatientProfilePage() {
         {/* Consent card */}
         <section
           aria-labelledby="consent-card-heading"
-          className="rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
+          className="min-w-0 rounded-2xl border border-line bg-card p-5 shadow-xs sm:p-6"
         >
           <h2
             id="consent-card-heading"
@@ -386,7 +386,7 @@ export default function PatientProfilePage() {
             <dl className="mt-4 space-y-3 text-sm">
               <div>
                 <dt className="text-muted">Consent given by</dt>
-                <dd className="mt-0.5 font-medium text-ink">
+                <dd className="mt-0.5 break-words font-medium text-ink">
                   {CONSENT_BASIS_LABELS[patient.consentBasis]}
                 </dd>
               </div>

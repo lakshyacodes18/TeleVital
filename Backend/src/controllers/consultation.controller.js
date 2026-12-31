@@ -1034,7 +1034,7 @@ async function releaseConsultation(req, res) {
             !VALID_RELEASE_REASONS.includes(reason)
         ) {
             return res.status(400).json({
-                message: "Choose a reason for releasing this referral",
+                message: "Choose a reason for releasing this referral.",
             });
         }
 
